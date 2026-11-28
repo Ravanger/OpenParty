@@ -141,9 +141,12 @@ describe("SetNameSchema", () => {
 });
 
 describe("RoomCodeSchema", () => {
-  it("accepts four capital letters", () =>
-    expect(RoomCodeSchema.safeParse("ABCD").success).toBe(true));
-  it.each(["ABC", "abcd", "AB1D", "ABCDE"])("rejects %j", (code) => {
+  it("accepts four to eight capital letters", () => {
+    expect(RoomCodeSchema.safeParse("ABCD").success).toBe(true);
+    expect(RoomCodeSchema.safeParse("ABCDEFGH").success).toBe(true);
+    expect(RoomCodeSchema.safeParse("ABCDE").success).toBe(true);
+  });
+  it.each(["ABC", "abcd", "AB1D", "ABCDEFGHI"])("rejects %j", (code) => {
     expect(RoomCodeSchema.safeParse(code).success).toBe(false);
   });
 });

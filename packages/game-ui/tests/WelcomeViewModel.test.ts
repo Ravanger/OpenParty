@@ -1,5 +1,10 @@
 import { connectedClient, type FetchStub, fakeFetch } from "@openparty/game-client/testing";
-import { CLIENT_MESSAGES, CLOSE_CODES, ROOM_CODE_LENGTH } from "@openparty/shared";
+import {
+  CLIENT_MESSAGES,
+  CLOSE_CODES,
+  ROOM_CODE_LENGTH,
+  ROOM_CODE_MAX_LENGTH,
+} from "@openparty/shared";
 import { BaseGameState } from "@openparty/shared/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WelcomeViewModel } from "../src/WelcomeViewModel.svelte.js";
@@ -18,10 +23,10 @@ const stubFetch = (reply: unknown): FetchStub => {
 const client = () => connectedClient({ stateClass: BaseGameState });
 
 describe("WelcomeViewModel", () => {
-  it("cleans a typed code to four capital letters", () => {
+  it("cleans a typed code to capital letters", () => {
     const vm = new WelcomeViewModel(client().manager);
     vm.setCode("ab1c-dxyz");
-    expect(vm.code).toBe("ABCD");
+    expect(vm.code).toBe("ABCDXYZ");
     expect(vm.codeIsValid).toBe(true);
     vm.setCode("ab");
     expect(vm.codeIsValid).toBe(false);
@@ -69,7 +74,9 @@ describe("WelcomeViewModel", () => {
     const vm = new WelcomeViewModel(manager);
     vm.setCode("ab");
     await vm.join();
-    expect(vm.localError).toBe(`Game code must be ${ROOM_CODE_LENGTH} letters (A-Z)`);
+    expect(vm.localError).toBe(
+      `Game code must be ${ROOM_CODE_LENGTH}-${ROOM_CODE_MAX_LENGTH} letters (A-Z)`,
+    );
     expect(network.urls).toEqual([]);
   });
 
@@ -105,7 +112,9 @@ describe("WelcomeViewModel", () => {
     const vm = new WelcomeViewModel(manager);
     vm.setCode("ab");
     await vm.watch();
-    expect(vm.localError).toBe(`Game code must be ${ROOM_CODE_LENGTH} letters (A-Z)`);
+    expect(vm.localError).toBe(
+      `Game code must be ${ROOM_CODE_LENGTH}-${ROOM_CODE_MAX_LENGTH} letters (A-Z)`,
+    );
     expect(watch).not.toHaveBeenCalled();
   });
 

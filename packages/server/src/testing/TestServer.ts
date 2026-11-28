@@ -137,7 +137,8 @@ export async function bootTestServer(
     );
   }
   const { staticDir, ...rest } = options;
-  const roomCodeService = options.roomCodeService ?? new RoomCodeService();
+  const roomCodeService =
+    options.roomCodeService ?? new RoomCodeService(undefined, options.roomCodeLength);
   const port = await freePort();
   const server = await bootGameServer(
     {
@@ -145,6 +146,9 @@ export async function bootTestServer(
       emptyRoomGraceMs: 30_000,
       greet: false,
       gracefullyShutdown: false,
+      // Suites make many connections from one address; keep the production throttle from tripping,
+      // and let the caller narrow it (address-limit tests do exactly that).
+      rateLimits: { join: { rate: 100, burst: 1000 }, ...options.rateLimits },
       ...rest,
       roomCodeService,
       // Silent under test unless the suite opts in with its own logger.

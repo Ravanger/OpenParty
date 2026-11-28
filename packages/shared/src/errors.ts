@@ -70,6 +70,12 @@ export const CLOSE_CODES = {
   },
   /** A create refused because the server already hosts `maxRooms` rooms. */
   SERVER_FULL: { code: 4429, errorCode: ErrorCode.NOT_ALLOWED, message: "Server is full" },
+  /** A join or create refused because the address is over its per-address limit (join budget or concurrent rooms). */
+  ADDRESS_LIMIT: {
+    code: 4427,
+    errorCode: ErrorCode.NOT_ALLOWED,
+    message: "Too many requests from this address",
+  },
   INTERNAL: {
     code: 4500,
     errorCode: ErrorCode.INTERNAL,

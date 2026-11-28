@@ -1,11 +1,16 @@
-import { CLIENT_MESSAGES, ErrorCode, ROOM_CODE_LENGTH } from "@openparty/shared";
+import {
+  CLIENT_MESSAGES,
+  ErrorCode,
+  ROOM_CODE_LENGTH,
+  ROOM_CODE_MAX_LENGTH,
+} from "@openparty/shared";
 
 /**
  * Every client-owned message the manager produces, in English. Pass a partial table to
  * `GameConnectionOptions.strings` to replace any of them; unspecified keys keep these defaults.
  */
 export interface ClientStrings {
-  /** Thrown by `join()` when the code is not 4 A-Z letters. */
+  /** Thrown by `join()` when the code is not `ROOM_CODE_LENGTH`-`ROOM_CODE_MAX_LENGTH` A-Z letters. */
   invalidRoomCode: string;
   /** An action was sent with no room joined (`NOT_CONNECTED`). */
   notConnected: string;
@@ -27,7 +32,7 @@ export interface ClientStrings {
 
 /** The English defaults: every client-owned message the manager produces. */
 export const defaultClientStrings: ClientStrings = {
-  invalidRoomCode: `Game code must be ${ROOM_CODE_LENGTH} letters (A-Z)`,
+  invalidRoomCode: `Game code must be ${ROOM_CODE_LENGTH}-${ROOM_CODE_MAX_LENGTH} letters (A-Z)`,
   notConnected: CLIENT_MESSAGES[ErrorCode.NOT_CONNECTED],
   invalidAction: CLIENT_MESSAGES[ErrorCode.INVALID_ACTION],
   badReply: CLIENT_MESSAGES[ErrorCode.BAD_REPLY],

@@ -2,7 +2,7 @@ import { t as schemaField } from "@colyseus/schema";
 import { ColyseusSDK } from "@colyseus/sdk";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { type LogFields, type Logger, noopLogger } from "@openparty/core";
-import { RoomCodeSchema } from "@openparty/shared";
+import { CLOSE_CODES, RoomCodeSchema } from "@openparty/shared";
 import { BaseGameState } from "@openparty/shared/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -16,8 +16,8 @@ import { listenGameServer } from "../src/gameTransport.js";
 import { freePort } from "../src/probe.js";
 import { RoomCodeService } from "../src/services/RoomCodeService.js";
 import { bootTestServer, TestServer, waitUntil } from "../src/testing/index.js";
-import { BuzzerState, PlainGame } from "./fixtures/buzzer.js";
-import { bootBuzzer, GAMES, startedRoom, stateOf } from "./support.js";
+import { BUZZER_PUBLIC_FIELDS, BuzzerGame, BuzzerState, PlainGame } from "./fixtures/buzzer.js";
+import { bootBuzzer, GAMES, pid, startedRoom, stateOf } from "./support.js";
 
 let t: TestServer | undefined;
 afterEach(async () => {
@@ -164,6 +164,7 @@ describe("rate limits", () => {
       setName: { rate: 2, burst: 2 },
       resolveCode: { rate: 1, burst: 10 },
       exportReplay: { rate: 0.2, burst: 1 },
+      join: { rate: 2, burst: 30 },
       mode: "enforce",
     });
     expect(resolveRateLimits({ action: { rate: 1, burst: 1 }, mode: "observe" })).toEqual({
@@ -226,6 +227,119 @@ describe("rate limits", () => {
     expect(observed.limiter.take("5.6.7.8", observed.bucket)).toBe(true);
     expect(observed.limiter.take("5.6.7.8", observed.bucket)).toBe(true); // observed, not refused
     expect(lines).toEqual([{ event: "rate.limit", fields: { key: "5.6.7.8" } }]);
+  });
+});
+
+describe("online defaults", () => {
+  it("wires a longer room code length into the code service", async () => {
+    t = await bootBuzzer({ roomCodeLength: 6 });
+    const room = await t.createRoom("buzzer");
+    expect(stateOf(room).roomCode).toHaveLength(6);
+  });
+
+  it("throws on a roomCodeLength outside the accepted range", () => {
+    for (const bad of [0, 3, 9, 4.5, NaN]) {
+      expect(() =>
+        createGameServer({
+          greet: false,
+          gracefullyShutdown: false,
+          games: GAMES,
+          roomCodeLength: bad,
+        }),
+      ).toThrow(/roomCodeLength/);
+    }
+  });
+
+  it("accepts the range endpoints (4 and 8)", () => {
+    expect(() =>
+      createGameServer({
+        greet: false,
+        gracefullyShutdown: false,
+        games: GAMES,
+        roomCodeLength: 4,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      createGameServer({
+        greet: false,
+        gracefullyShutdown: false,
+        games: GAMES,
+        roomCodeLength: 8,
+      }),
+    ).not.toThrow();
+  });
+
+  it("throws on a maxRoomsPerAddress outside the accepted range", () => {
+    for (const bad of [0, -1, 0.5, NaN, 0.1]) {
+      expect(() =>
+        createGameServer({
+          greet: false,
+          gracefullyShutdown: false,
+          games: GAMES,
+          maxRoomsPerAddress: bad,
+        }),
+      ).toThrow(/maxRoomsPerAddress/);
+    }
+  });
+
+  it("accepts Infinity to remove the per-address room cap", () => {
+    expect(() =>
+      createGameServer({
+        greet: false,
+        gracefullyShutdown: false,
+        games: GAMES,
+        maxRoomsPerAddress: Infinity,
+      }),
+    ).not.toThrow();
+  });
+
+  it("floors a game that already filters at a weaker level, not its own level", async () => {
+    const FilteredGame = { ...BuzzerGame, filterLevel: () => "moderate" as const };
+    t = await bootTestServer({
+      games: [
+        {
+          roomName: "filtered",
+          definition: FilteredGame,
+          stateClass: BuzzerState,
+          publicFields: BUZZER_PUBLIC_FIELDS,
+        },
+      ],
+      minTextFilterLevel: "strict",
+    });
+    const room = await t.createRoom("filtered");
+    // mild at moderate, strong at the floor; refused under the strict floor
+    await expect(t.join(room, { playerId: pid(1), name: "bastard" })).rejects.toMatchObject({
+      code: CLOSE_CODES.CONTENT_REJECTED.code,
+    });
+  });
+
+  it("never weakens a stricter level, only floors it", async () => {
+    const StrictGame = { ...BuzzerGame, filterLevel: () => "strict" as const };
+    t = await bootTestServer({
+      games: [
+        {
+          roomName: "strict-game",
+          definition: StrictGame,
+          stateClass: BuzzerState,
+          publicFields: BUZZER_PUBLIC_FIELDS,
+        },
+      ],
+      minTextFilterLevel: "moderate",
+    });
+    const room = await t.createRoom("strict-game");
+    // the game is already strict; the moderate floor must not weaken it
+    await expect(t.join(room, { playerId: pid(1), name: "bastard" })).rejects.toMatchObject({
+      code: CLOSE_CODES.CONTENT_REJECTED.code,
+    });
+  });
+
+  it("floors each game's filter level at the configured minimum", async () => {
+    t = await bootBuzzer({ minTextFilterLevel: "strict" });
+    const room = await t.createRoom("buzzer");
+    // the buzzer advertises no filter level (off); the server must floor it at strict
+    await expect(t.join(room, { playerId: pid(1), name: "bastard" })).rejects.toMatchObject({
+      code: CLOSE_CODES.CONTENT_REJECTED.code,
+    });
   });
 });
 

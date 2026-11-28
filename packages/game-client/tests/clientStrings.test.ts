@@ -1,5 +1,10 @@
 import { Client } from "@colyseus/sdk";
-import { CLIENT_MESSAGES, ErrorCode, ROOM_CODE_LENGTH } from "@openparty/shared";
+import {
+  CLIENT_MESSAGES,
+  ErrorCode,
+  ROOM_CODE_LENGTH,
+  ROOM_CODE_MAX_LENGTH,
+} from "@openparty/shared";
 import { BaseGameState } from "@openparty/shared/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GameConnectionManager } from "../src/GameConnectionManager.svelte.js";
@@ -52,13 +57,13 @@ describe("client strings", () => {
   it("falls back to the English default for an unspecified key", async () => {
     const manager = newManager({ notConnected: "Nicht verbunden" });
     await expect(manager.join("no1")).rejects.toThrow(
-      `Game code must be ${ROOM_CODE_LENGTH} letters (A-Z)`,
+      `Game code must be ${ROOM_CODE_LENGTH}-${ROOM_CODE_MAX_LENGTH} letters (A-Z)`,
     );
   });
 
   it("derives the default room-code message from ROOM_CODE_LENGTH", () => {
     expect(defaultClientStrings.invalidRoomCode).toBe(
-      `Game code must be ${ROOM_CODE_LENGTH} letters (A-Z)`,
+      `Game code must be ${ROOM_CODE_LENGTH}-${ROOM_CODE_MAX_LENGTH} letters (A-Z)`,
     );
   });
 

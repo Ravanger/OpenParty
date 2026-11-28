@@ -37,6 +37,8 @@ import {
 import type { BaseGameState } from "@openparty/shared/schema";
 import { PlayerSchema } from "@openparty/shared/schema";
 import type { ZodError } from "zod";
+import type { AddressRoomTracker } from "../addressRooms.js";
+import { FRAMEWORK_ADDRESS_KEY } from "../createGameServer.js";
 import type { RateLimiter, ResolvedRateLimits } from "../RateLimiter.js";
 import type { RoomCodeService } from "../services/RoomCodeService.js";
 import { ActionRouter } from "./ActionRouter.js";
@@ -74,6 +76,11 @@ export interface GameRoomConfig {
   rateLimits: ResolvedRateLimits;
   /** Structured lifecycle logger; every line this room emits carries the room id. */
   logger: Logger;
+  /**
+   * Per-address room cap shared with every room in the server; a create above the address's cap is
+   * refused with ADDRESS_LIMIT. Absent when the server runs without the cap (`Infinity`).
+   */
+  addressRooms?: AddressRoomTracker;
 }
 
 /** Generic Colyseus room: seats, roster, reconnection and per-player views around a core `GameRuntime`. */
@@ -95,6 +102,10 @@ export class GameRoom extends Room<{ state: BaseGameState }> {
   /** The room's name policy: filter level, rejections and the uniqueness check, plus SET_NAME. */
   private names!: NamePolicy;
   private seatList: Set<string> | undefined;
+  /** The address that created this room (from the private create option), stripped before any schema sees the raw options. */
+  private creatorAddress: string | undefined;
+  /** True once the room entered the per-address tracker (and so must leave it on dispose). */
+  private trackerEntered = false;
 
   /** The replay snapshots recorded at each phase transition; filled and read by {@link ReplayRecorder}. */
   private readonly snapshots: ReplaySnapshot[] = [];
@@ -162,8 +173,28 @@ export class GameRoom extends Room<{ state: BaseGameState }> {
     this.config.logger[level](event, { ...(fields ?? {}), roomId: this.roomId });
   }
 
+  /**
+   * Reads the private creator-address key from the create options, mutating the record in place so
+   * the raw options never carry it past this point. Returns undefined when the create carries no
+   * address (a direct `matchMaker.createRoom` never went through `onAuth`).
+   */
+  private parseCreatorAddress(options: Record<string, unknown>): string | undefined {
+    const raw = options[FRAMEWORK_ADDRESS_KEY];
+    if (raw === undefined) return undefined;
+    delete options[FRAMEWORK_ADDRESS_KEY];
+    return typeof raw === "string" ? raw : undefined;
+  }
+
   private create(options: Record<string, unknown>): void {
     const { definition, stateClass, roomCodeService } = this.config;
+    this.creatorAddress = this.parseCreatorAddress(options);
+    if (this.creatorAddress !== undefined) {
+      const tracker = this.config.addressRooms;
+      if (tracker !== undefined && !tracker.tryEnter(this.creatorAddress)) {
+        throw this.closeWith(CLOSE_CODES.ADDRESS_LIMIT);
+      }
+      this.trackerEntered = true;
+    }
     if (roomCodeService.size >= this.config.maxRooms) throw this.closeWith(CLOSE_CODES.SERVER_FULL);
     const roomOptions = RoomOptionsSchema.safeParse(options);
     if (!roomOptions.success) throw this.invalidOptions("create", roomOptions.error);
@@ -179,7 +210,9 @@ export class GameRoom extends Room<{ state: BaseGameState }> {
     this.autoDispose = false;
     this.maxClients = definition.maxPlayers + this.config.audienceSlots;
     const rawOptions = Object.fromEntries(
-      Object.entries(options).filter(([key]) => !FRAMEWORK_OPTION_KEYS.includes(key)),
+      Object.entries(options).filter(
+        ([key]) => key !== FRAMEWORK_ADDRESS_KEY && !FRAMEWORK_OPTION_KEYS.includes(key),
+      ),
     );
     const resolved = resolveGameOptions(definition, rawOptions);
     if (!resolved.ok) {
@@ -385,6 +418,10 @@ export class GameRoom extends Room<{ state: BaseGameState }> {
     this.runtime?.stop();
     if (this.state?.roomCode) this.config.roomCodeService.unregister(this.state.roomCode);
     this.config.rateLimiter.drop(`${this.roomId}:`);
+    if (this.trackerEntered && this.creatorAddress !== undefined) {
+      this.config.addressRooms?.leave(this.creatorAddress);
+      this.trackerEntered = false;
+    }
     this.logLine("info", "room.disposed");
   }
 

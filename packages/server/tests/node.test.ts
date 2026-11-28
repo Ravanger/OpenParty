@@ -348,6 +348,20 @@ describe("startNodeServer with staticDir", () => {
     }
   });
 
+  it("boots with trustProxy set in single-origin mode", async () => {
+    const root = await mkdtemp(join(tmpdir(), "start-node-static-"));
+    const dist = join(root, "dist");
+    await mkdir(dist);
+    await writeFile(join(dist, "index.html"), "<h1>built client</h1>");
+    const handle = await start({ games: GAMES, staticDir: dist, trustProxy: true });
+    try {
+      expect(await probe.isGameServer(handle.port, handle.port)).toBe(true);
+    } finally {
+      await handle.stop();
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  });
+
   it("does not apply the different-ports guard", async () => {
     const port = await freePort();
     const handle = await start({
@@ -452,6 +466,15 @@ describe("startNodeServer", () => {
       }),
     ).rejects.toThrow();
     expect(await probe.canConnect(freeGamePort)).toBe(false);
+  });
+
+  it("boots with trustProxy set in two-listener mode", async () => {
+    const handle = await start({ games: GAMES, trustProxy: true });
+    try {
+      expect(await probe.isGameServer(handle.port, handle.apiPort)).toBe(true);
+    } finally {
+      await handle.stop();
+    }
   });
 
   it("binds the code API to the given interface", async () => {

@@ -1,4 +1,4 @@
-import { RoomCodeSchema } from "@openparty/shared";
+import { ROOM_CODE_LENGTH, ROOM_CODE_MAX_LENGTH, RoomCodeSchema } from "@openparty/shared";
 import { DEFAULT_RESOLVE_CODE_BUCKET, type RateLimiter, type TokenBucket } from "../RateLimiter.js";
 import type { RoomCodeService } from "../services/RoomCodeService.js";
 
@@ -128,7 +128,13 @@ export function createApiHandler(
     if (req.method !== "GET") return json(405, { error: "Method not allowed" }, corsHeaders);
     const code = RoomCodeSchema.safeParse(url.searchParams.get("code"));
     if (!code.success) {
-      return json(400, { error: "Invalid code format. Must be 4 uppercase letters." }, corsHeaders);
+      return json(
+        400,
+        {
+          error: `Invalid code format. Must be ${ROOM_CODE_LENGTH}-${ROOM_CODE_MAX_LENGTH} uppercase letters.`,
+        },
+        corsHeaders,
+      );
     }
     const roomId = roomCodeService.resolve(code.data);
     return roomId

@@ -59,7 +59,7 @@ on the same host name as the page, so no configuration is needed. In dev/host ma
 
 The room-code API binds to your own machine by default, so strangers cannot look up codes; for LAN play use `bun run launch <game> host`,
 which starts it on every interface and allows any origin (`HOST=0.0.0.0`, `ALLOWED_ORIGINS=*`). The game server (2567) is reachable from the LAN either way.
-For internet play put a TLS-terminating proxy in front — what the framework does and does not protect is listed in the [threat model](security/threat-model.md).
+For internet play, the online defaults are: `roomCodeLength: 6`, `minTextFilterLevel: "moderate"`, `trustProxy: true` and `ALLOWED_ORIGINS` set to your public origin only (never `*`) — passed as options to the game server and the API — with a TLS-terminating proxy in front. What the framework does and does not protect is listed in the [threat model](security/threat-model.md); the launcher's `--online` flag (#317) wires exactly these.
 
 ### Finding your LAN IP
 
@@ -161,11 +161,11 @@ The reverse proxy itself is not exercised by this repo's tests. The forwarding r
 | `API_PORT` | `3001` | Room-code lookup API port |
 | `HOST` | `127.0.0.1` | Interface the room-code API binds; `0.0.0.0` for every interface (the game server listens on all of them anyway) |
 | `ALLOWED_ORIGINS` | loopback origins, any port | Comma-separated browser origins allowed to read the API; `*` for all. Needed when guests' pages are not on localhost |
-| `TRUST_PROXY` | off | Set `true` to key the code API's per-address throttle on the last hop of `X-Forwarded-For`; only behind a trusted reverse proxy that records the client's real address. See [Behind HTTPS and a reverse proxy](#behind-https-and-a-reverse-proxy) |
+| `TRUST_PROXY` | off | Set `true` to key the code API's per-address throttle and the game server's per-address connection throttle and room cap on the last hop of `X-Forwarded-For`; only behind a trusted reverse proxy that records the client's real address. See [Behind HTTPS and a reverse proxy](#behind-https-and-a-reverse-proxy) |
 | `STATIC_DIR` | — | Directory of a built client to serve on the game port, alongside the code API (single-origin mode). When set, the game port is the only listener: no separate API port is bound and `API_PORT` is ignored. See [Single-origin mode](#single-origin-mode) |
 | `WITCLASH_CONTENT_DIR` (WitClash) | `games/wit-clash/content/categories` | Directory holding WitClash's category files |
 
-Other server limits are set as options of `createGameServer` (see the [framework README](framework/README.md)), not environment variables: for example `maxRooms` caps the number of concurrent rooms (default 100); a create beyond the cap is refused with "Server is full". Rate limits (`rateLimits`) throttle player actions, name changes and `/api/resolve-code` per remote address; an exhausted address gets HTTP 429 with `Retry-After`.
+Other server limits are set as options of `createGameServer` (see the [framework README](framework/README.md)), not environment variables: `maxRooms` caps the number of concurrent rooms (default 100) and `maxRoomsPerAddress` caps the rooms one address may own (default 5; `Infinity` removes it) — a create beyond either is refused with the fixed "Server is full" / "Too many requests from this address" message. `roomCodeLength` sets the letters in a freshly generated room code (default 4; online default 6, accepted range 4–8). `minTextFilterLevel` floors every game's text-filter level (the online default is `"moderate"`); when set without an explicit `textFilter` the server builds the default English filter. Rate limits (`rateLimits`) throttle player actions, name changes, `/api/resolve-code` and WebSocket connections per remote address; an exhausted address gets HTTP 429 with `Retry-After` over the code API and a fixed `429` body at the connect handshake.
 
 ### Client
 

@@ -13,6 +13,8 @@ export interface StartPorts {
   /** Code-resolution HTTP API. Defaults to `API_PORT` or 3001. */
   apiPort?: number;
   roomCodeService?: RoomCodeService;
+  /** Letters in a freshly generated room code; defaults to the LAN default (4). */
+  roomCodeLength?: number;
   /** Interface the code API binds; loopback when omitted. */
   host?: string;
   /** Origins allowed to read the code API; loopback only when omitted. */
@@ -97,7 +99,8 @@ export function resolveStartOptions(
       staticDir !== undefined
         ? port
         : (options.apiPort ?? portFrom("API_PORT", env.API_PORT, 3001)),
-    roomCodeService: options.roomCodeService ?? new RoomCodeService(),
+    roomCodeService:
+      options.roomCodeService ?? new RoomCodeService(undefined, options.roomCodeLength),
     ...(staticDir !== undefined ? { staticDir } : {}),
   };
 }

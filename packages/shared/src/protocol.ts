@@ -8,6 +8,7 @@ import {
   NAME_MAX_LENGTH,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
+  ROOM_CODE_MAX_LENGTH,
 } from "./limits.js";
 
 /** Message names a client may send to the room. */
@@ -159,9 +160,11 @@ export const SetNameSchema = z
   )
   .refine((name) => [...name].length <= NAME_MAX_LENGTH);
 
-const ROOM_CODE_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]` + `{${ROOM_CODE_LENGTH}}$`);
+const ROOM_CODE_PATTERN = new RegExp(
+  `^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH},${ROOM_CODE_MAX_LENGTH}}$`,
+);
 
-/** A room code: {@link ROOM_CODE_LENGTH} letters from {@link ROOM_CODE_ALPHABET}. */
+/** A room code: between {@link ROOM_CODE_LENGTH} and {@link ROOM_CODE_MAX_LENGTH} letters from {@link ROOM_CODE_ALPHABET}. */
 export const RoomCodeSchema = z.string().regex(ROOM_CODE_PATTERN);
 
 /** Stable client-generated player identifier: 8-64 of `A-Z a-z 0-9 _ -`, never an `Object.prototype` key such as `__proto__`. */

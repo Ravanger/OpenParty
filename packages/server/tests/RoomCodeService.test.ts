@@ -12,6 +12,19 @@ describe("RoomCodeService", () => {
   it("should generate a 4-letter uppercase code", () => {
     const code = service.generateCode();
     expect(RoomCodeSchema.safeParse(code).success).toBe(true);
+    expect(code).toHaveLength(ROOM_CODE_LENGTH);
+  });
+
+  it("throws on an unusable length", () => {
+    expect(() => new RoomCodeService(undefined, 0)).toThrow(/length/);
+    expect(() => new RoomCodeService(undefined, 2.5)).toThrow(/length/);
+  });
+
+  it("generates codes of the configured length", () => {
+    const sixLetters = new RoomCodeService(undefined, 6);
+    const code = sixLetters.generateCode();
+    expect(code).toHaveLength(6);
+    expect(RoomCodeSchema.safeParse(code).success).toBe(true);
   });
 
   it("should generate unique codes", () => {

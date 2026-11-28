@@ -9,6 +9,8 @@ import { RoomCodeService } from "./services/RoomCodeService.js";
 export interface ApiEntryOptions {
   /** Shared room-code service; a fresh one when omitted. */
   roomCodeService?: RoomCodeService;
+  /** Letters in a freshly generated room code; defaults to the LAN default (4). */
+  roomCodeLength?: number;
   /** Interface the code API binds; loopback when omitted (or `HOST`). */
   host?: string;
   /** Origins allowed to read the code API; loopback only when omitted (or `ALLOWED_ORIGINS`). */
@@ -33,7 +35,8 @@ export function buildApiEntry(
   trustProxy?: boolean;
 } {
   const bind = resolveBindOptions(options, env);
-  const roomCodeService = options.roomCodeService ?? new RoomCodeService();
+  const roomCodeService =
+    options.roomCodeService ?? new RoomCodeService(undefined, options.roomCodeLength);
   const { limiter, bucket } = createResolveCodeThrottle(options.rateLimits, options.logger);
   return {
     ...bind,

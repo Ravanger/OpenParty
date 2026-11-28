@@ -23,13 +23,21 @@ describe("createApiHandler", () => {
     expect(await res.json()).toEqual({ error: "Game code not found" });
   });
 
-  it.each(["", "?code=abcd", "?code=ABC", "?code=ABCDE", "?code=AB1D"])(
+  it.each(["", "?code=abcd", "?code=ABC", "?code=ABCDEFGHI", "?code=AB1D"])(
     "400s the query %j",
     async (query) => {
       const res = call(`/api/resolve-code${query}`);
       expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: "Invalid code format. Must be 4-8 uppercase letters.",
+      });
     },
   );
+
+  it("accepts a 5-to-8-letter code format and 404s an unregistered one", async () => {
+    const res = call("/api/resolve-code?code=ABCDE");
+    expect(res.status).toBe(404);
+  });
 
   it("405s other methods on the route", async () => {
     const res = call("/api/resolve-code?code=ABCD", "POST");

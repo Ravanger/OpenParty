@@ -170,6 +170,7 @@ export async function startNodeServer(
           {
             ...serverOptions,
             roomCodeService: entry.roomCodeService,
+            ...(entry.trustProxy !== undefined ? { trustProxy: entry.trustProxy } : {}),
             express: (app) => mountStaticAndApi(app, entry.handler, staticDir),
           },
           port,
@@ -191,7 +192,11 @@ export async function startNodeServer(
         handler: entry.handler,
       });
       const server = await bootGameServer(
-        { ...serverOptions, roomCodeService: entry.roomCodeService },
+        {
+          ...serverOptions,
+          roomCodeService: entry.roomCodeService,
+          ...(entry.trustProxy !== undefined ? { trustProxy: entry.trustProxy } : {}),
+        },
         port,
       );
       return new NodeServerHandle(server, api, entry.roomCodeService, port, apiPort);

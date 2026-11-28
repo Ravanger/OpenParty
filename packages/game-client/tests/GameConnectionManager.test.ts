@@ -77,7 +77,7 @@ describe("before a room", () => {
       error: { code: ErrorCode.NOT_CONNECTED, message: CLIENT_MESSAGES.NOT_CONNECTED },
     });
     expect(manager.lastServerError?.message).toBe(CLIENT_MESSAGES.NOT_CONNECTED);
-    await expect(manager.join("no1")).rejects.toThrow("4 letters");
+    await expect(manager.join("no1")).rejects.toThrow("4-8 letters");
     manager.setName("ignored");
   });
 });

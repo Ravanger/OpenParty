@@ -166,7 +166,8 @@ describe("readUrlCode", () => {
   it("ignores a missing or malformed code", () => {
     expect(readUrlCode("")).toBeUndefined();
     expect(readUrlCode("?code=ab1")).toBeUndefined();
-    expect(readUrlCode("?code=ABCDE")).toBeUndefined();
+    expect(readUrlCode("?code=ABCDEFGHI")).toBeUndefined();
+    expect(readUrlCode("?code=ABCDE")).toBe("ABCDE");
   });
 
   it("defaults to the page URL", () => {

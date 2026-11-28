@@ -8,6 +8,8 @@ import {
   type ExpressApp,
   type GameServerOptions,
 } from "./createGameServer.js";
+import { createJoinThrottle } from "./joinThrottle.js";
+import { RateLimiter, resolveRateLimits } from "./RateLimiter.js";
 import { resolveStartOptions, type StartPorts } from "./resolveStartOptions.js";
 import { mountStaticAndApi } from "./staticHandler.js";
 
@@ -25,13 +27,22 @@ export async function startServer(options: StartServerOptions) {
     staticDir !== undefined
       ? (app: ExpressApp) => mountStaticAndApi(app, handler, staticDir)
       : undefined;
+  // The per-address connect throttle has to ride the custom transport explicitly (the default
+  // transport gets it inside createGameServer).
+  const rateLimits = resolveRateLimits(options.rateLimits);
   const server = createGameServer({
     ...options,
     roomCodeService: resolved.roomCodeService,
+    ...(resolved.trustProxy !== undefined ? { trustProxy: resolved.trustProxy } : {}),
     ...(express !== undefined ? { express } : {}),
     transport: new BunWebSockets({
       path: "/",
       maxPayloadLength: options.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD_BYTES,
+      beforeUpgrade: createJoinThrottle({
+        rateLimiter: new RateLimiter(),
+        bucket: rateLimits.join,
+        trustProxy: resolved.trustProxy === true,
+      }),
     }),
   });
   // In single-origin mode the API is served by the game server's own transport, so no separate

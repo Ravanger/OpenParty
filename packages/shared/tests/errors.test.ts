@@ -19,8 +19,9 @@ describe("FrameworkError", () => {
 });
 
 describe("CLOSE_CODES", () => {
-  it("maps the twelve join/create close codes to error codes and fixed messages", () => {
+  it("maps the join/create close codes to error codes and fixed messages", () => {
     expect(Object.keys(CLOSE_CODES).sort()).toEqual([
+      "ADDRESS_LIMIT",
       "CONTENT_REJECTED",
       "INTERNAL",
       "INVALID_OPTIONS",
@@ -34,6 +35,7 @@ describe("CLOSE_CODES", () => {
       "VERSION_MISMATCH",
       "WATCH_ONLY",
     ]);
+    expect(CLOSE_CODES.ADDRESS_LIMIT.code).toBe(4427);
     expect(CLOSE_CODES.INVALID_OPTIONS.code).toBe(4400);
     expect(CLOSE_CODES.ROOM_FULL.code).toBe(4401);
     expect(CLOSE_CODES.SEAT_REMOVED.code).toBe(4402);
@@ -78,6 +80,7 @@ describe("CLOSE_CODES", () => {
       "Protocol version mismatch: client {client}, server {server}",
     );
     expect(CLOSE_CODES.INTERNAL.message).toBe("The server could not handle the request");
+    expect(CLOSE_CODES.ADDRESS_LIMIT.message).toBe("Too many requests from this address");
     expect(CLOSE_CODES.KICKED_REJOIN.errorCode).toBe(ErrorCode.KICKED);
     expect(CLOSE_CODES.WATCH_ONLY.errorCode).toBe(ErrorCode.NOT_ALLOWED);
     expect(CLOSE_CODES.SERVER_FULL.errorCode).toBe(ErrorCode.NOT_ALLOWED);
