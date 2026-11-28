@@ -9,6 +9,12 @@ export interface EndpointOverrides {
   endpoint?: string | undefined;
   /** Base URL of the room-code API; the client appends exactly `/api/resolve-code`, so a bare origin reaches an API that answers at `/api/resolve-code`. Returned verbatim and preferred over `apiPort`. */
   apiBase?: string | undefined;
+  /**
+   * Bare origin (e.g. `https://example.com`) that serves the client, the code API and the game server.
+   * `endpoint` and `apiBase` both become that origin, verbatim; `apiPort` is the origin's numeric port
+   * (the protocol's default, 80 or 443, when the origin has none) and is unused with `apiBase`. Wins over every other override.
+   */
+  origin?: string | undefined;
 }
 
 /**
@@ -22,6 +28,15 @@ export function resolveEndpoints(
   pageHost: string,
   pageProtocol: string = "http:",
 ): { endpoint: string; apiPort: number; apiBase?: string } {
+  if (overrides.origin !== undefined) {
+    const url = new URL(overrides.origin);
+    const secure = url.protocol === "https:" || url.protocol === "wss:";
+    return {
+      endpoint: overrides.origin,
+      apiPort: Number(url.port || (secure ? 443 : 80)),
+      apiBase: overrides.origin,
+    };
+  }
   const host = overrides.host ?? pageHost;
   return {
     endpoint: overrides.endpoint ?? `${pageProtocol}//${host}:${overrides.gamePort ?? "2567"}`,
@@ -48,6 +63,8 @@ export interface ClientEnv {
   VITE_SERVER_ENDPOINT?: string | undefined;
   /** Base URL of the room-code API; returned verbatim and preferred over `VITE_API_PORT`. */
   VITE_API_BASE?: string | undefined;
+  /** Set to derive both endpoints from the page's own origin (the same port serves the client, the code API and the game server). */
+  VITE_SAME_ORIGIN?: string | undefined;
   /** Other build-env keys (e.g. vite's own `MODE`, `BASE_URL`); ignored by the client config. */
   [key: string]: string | undefined;
 }
@@ -79,6 +96,7 @@ export function clientConfig(env: ClientEnv = {}): {
           apiPort: env.VITE_API_PORT,
           endpoint: env.VITE_SERVER_ENDPOINT,
           apiBase: env.VITE_API_BASE,
+          origin: env.VITE_SAME_ORIGIN ? window.location.origin : undefined,
         },
         window.location.hostname,
         window.location.protocol,

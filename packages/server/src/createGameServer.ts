@@ -1,3 +1,4 @@
+import type { ServerResponse } from "node:http";
 import type { ServerOptions, Transport } from "@colyseus/core";
 import type { TextFilter } from "@openparty/content/filter";
 import type { GameDefinition, Logger } from "@openparty/core";
@@ -20,6 +21,22 @@ export {
   DEFAULT_SET_NAME_BUCKET,
   resolveRateLimits,
 } from "./RateLimiter.js";
+
+/** The minimal slice of an Express application the entries register on: a catch-all `use` for every path the matchmake router does not claim. */
+export interface ExpressApp {
+  use(handler: (req: ExpressRequest, res: ExpressResponse) => void | Promise<void>): ExpressApp;
+}
+
+/** The request the express callback reads: the path and method of the incoming request. */
+export interface ExpressRequest {
+  url: string;
+  method: string;
+  headers: Record<string, string | string[] | undefined>;
+  socket: { remoteAddress: string };
+}
+
+/** The response the express callback writes: the transport's Node response, which is also a Writable. */
+export type ExpressResponse = ServerResponse;
 
 /** One game the server hosts under `roomName`. */
 export interface HostedGame {
@@ -84,6 +101,13 @@ export interface GameServerOptions {
   logger?: Logger;
   /** Print the Colyseus start-up banner when the server listens. Default `true`; tests turn it off. */
   greet?: boolean;
+  /**
+   * Registers routes on the transport's express app — the mounting point for single-origin mode.
+   * Matchmake routes (`/matchmake/*` and `/__healthcheck`) are answered before this app runs, so
+   * register one catch-all `use` for everything else; with a root route present, the router does
+   * not claim `/` either. Called once before the server binds.
+   */
+  express?: (app: ExpressApp) => Promise<void> | void;
   /**
    * Register Colyseus' process signal handlers (`SIGINT`, `SIGTERM`, ...) that shut the server down
    * gracefully. Default `true`; a process that starts many servers (a test worker) turns it off and
@@ -167,10 +191,11 @@ export function createGameServer(options: GameServerOptions): GameColyseusServer
     ...processOptions,
     maxPayload: options.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD_BYTES,
   };
+  const express = options.express !== undefined ? { express: options.express } : {};
   const server = new GameColyseusServer(
     options.transport
-      ? { ...processOptions, transport: options.transport }
-      : defaultTransportOptions,
+      ? { ...processOptions, transport: options.transport, ...express }
+      : { ...defaultTransportOptions, ...express },
   );
   // One logger for the rooms and for observe-mode limit hits; a configured logger wins over stdout.
   const logger = options.logger ?? jsonLineLogger();

@@ -23,6 +23,7 @@ describe("public API", () => {
       "createGameServer",
       "createResolveCodeThrottle",
       "jsonLineLogger",
+      "serveStaticFile",
     ]);
   });
 });

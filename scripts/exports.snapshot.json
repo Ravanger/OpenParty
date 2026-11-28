@@ -727,11 +727,13 @@
           "RateLimiter": {},
           "RateLimits": {},
           "RoomCodeService": {},
+          "StaticFileResponse": {},
           "TokenBucket": {},
           "createApiHandler": {},
           "createGameServer": {},
           "createResolveCodeThrottle": {},
-          "jsonLineLogger": {}
+          "jsonLineLogger": {},
+          "serveStaticFile": {}
         }
       },
       "./bun": {

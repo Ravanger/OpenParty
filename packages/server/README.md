@@ -4,8 +4,8 @@ Generic Colyseus server: host any game defined with `@openparty/core`.
 
 | Import | What |
 |---|---|
-| `@openparty/server` | `createGameServer`, `jsonLineLogger`, `GameRoom`, `createApiHandler`, `RoomCodeService` |
-| `@openparty/server/bun` | `startServer`: Bun entry point (WebSocket on 2567, API on 3001); options `StartServerOptions` (the `GameServerOptions` minus `transport`, plus the listening ports) |
+| `@openparty/server` | `createGameServer`, `jsonLineLogger`, `GameRoom`, `createApiHandler`, `RoomCodeService`, `serveStaticFile` (the shared static-file sender behind the single-origin layout) |
+| `@openparty/server/bun` | `startServer`: Bun entry point (WebSocket on 2567, API on 3001; `staticDir` serves the built client and the API on the game port); options `StartServerOptions` (the `GameServerOptions` minus `transport`, plus the listening ports) |
 | `@openparty/server/node` | `startNodeServer`, `serveApi`: in-process Node hosting (game server plus code API); options `NodeServerOptions` (`GameServerOptions` minus `transport`, plus ports and API access), `ServeApiOptions` |
 | `@openparty/server/probe` | `ServerProbe` (`isGameServer`, `canConnect`, `answers`), `freePort`, `closeHttpServer`: port probing, no Colyseus |
 | `@openparty/server/testing` | `bootTestServer`, `seatPlayers`, `joinPlayer`, `stateOf`, `waitUntil`, `waitForOwnEntry`, `testPlayerId`, `TestServer` for room tests; options `SeatPlayersOptions` (how many players to join, whether to start), `TestJoinOptions` (join as one player or spectator) |
@@ -15,6 +15,8 @@ Generic Colyseus server: host any game defined with `@openparty/core`.
 A hosted game is a room name, your `defineGame` definition, your state class (extending `BaseGameState`) and your
 `publicFields`: every state field that is neither listed there nor tagged `.view()` (fields of `BaseGameState` excepted)
 fails `createGameServer` at startup, naming the class and each offending field. `startServer` is the Bun entry point; it serves the game on `port` (env `PORT`, default 2567; a non-integer or out-of-range value throws `PORT must be a whole number from 1 to 65535`) and `/api/resolve-code` on `apiPort` (env `API_PORT`, default 3001).
+
+With `staticDir` (or env `STATIC_DIR`) set, the game port is the only listener: the built client and `/api/*` are served by the game server's own HTTP transport (`index.html` at `/`, the file's own MIME type, 404 for a missing file or a folder, 400 for a malformed URL, 404 for a path outside the directory), `apiPort` is not bound, `API_PORT` is ignored and the returned handle (`NodeServerHandle.apiPort`) reports the game port for it. The same option exists on `startNodeServer`; see [Single-origin mode](../../docs/HOSTING.md#single-origin-mode). In that mode the separate `api` listener is not opened: `startServer` resolves with `{ server, api: undefined }` and `NodeServerHandle` reports the game port as `apiPort`.
 
 ```ts
 // server.ts
@@ -45,6 +47,8 @@ import { startNodeServer } from "@openparty/server/node";
 const server = await startNodeServer({ games, port: 2567, apiPort: 3001 }); // free ports when omitted
 await server.stop();
 ```
+
+`serveStaticFile(url, root, res, open?)` is the shared file sender behind the single-origin layout: it writes the static file behind `url` from `root` (`index.html` at `/`, the file's own MIME type, 404 for a missing file or a folder, 400 for a malformed URL, 404 for a path outside the root, streamed; a file that cannot be read drops the connection). The launcher's `StaticSite` wraps it, and the single-origin entries mount it alongside the API on the game transport.
 
 Share one `RoomCodeService` between `createGameServer({ games, roomCodeService })` and `createApiHandler(roomCodeService, { allowedOrigins?, limiter?, resolveCode?, trustProxy? })` (a pure `(request, info?) => Response`: CORS allow headers go out only for allowed origins — in list mode every response also carries `Vary: Origin` — a `limiter` throttles per remote address with 429 + `Retry-After`, and `trustProxy` keys that throttle on the last hop of `X-Forwarded-For`) when wiring your own HTTP layer. `RoomCodeService` has `generateCode()` (an unused random code, not registered; throws after repeated collisions), `generateAndRegister(roomId)` (binds a code to a room; the server calls it, game code should not) and `resolveByRoomId(roomId)` (the bound code or `undefined`).
 

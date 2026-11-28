@@ -8,7 +8,6 @@ import type { LaunchArgs, LaunchMode } from "./LaunchArgs.js";
 import { type BrowserSpawner, lanUrls, openBrowser } from "./network.js";
 import { ProcessGroup } from "./ProcessGroup.js";
 import { DEFAULT_PORTS } from "./ports.js";
-import { StaticSite } from "./StaticSite.js";
 import type { LaunchBots, LaunchCommands, LaunchConfig, LaunchDemo, LaunchPorts } from "./types.js";
 
 const DEFAULT_READY_TIMEOUT_MS = 30_000;
@@ -30,7 +29,6 @@ export class Launcher<TState extends BaseGameState> {
   private readonly open: (url: string) => void;
   private readonly log: (line: string) => void;
   private readonly processes: ProcessGroup;
-  private readonly site = new StaticSite();
   private readonly probe = new ServerProbe();
   private table: { leave(): Promise<void> } | undefined;
   private failure: string | undefined;
@@ -62,6 +60,7 @@ export class Launcher<TState extends BaseGameState> {
   /** Resolves once the game is being served; bots and the demo carry on in the background. */
   async start(args: LaunchArgs): Promise<void> {
     const { mode } = args;
+    const singleOrigin = mode === "prod";
     const botsRun =
       args.bots === undefined
         ? undefined
@@ -70,19 +69,23 @@ export class Launcher<TState extends BaseGameState> {
       args.demo === undefined
         ? undefined
         : { demo: this.require(this.config.demo, "demo"), count: args.demo };
-    const clientPort = mode === "prod" ? this.ports.production : this.ports.clientDev;
+    const gamePort = singleOrigin ? this.ports.production : this.ports.game;
+    const clientPort = singleOrigin ? this.ports.production : this.ports.clientDev;
     await this.assertPortsFree({
-      "game server": this.ports.game,
-      API: this.ports.api,
+      "game server": gamePort,
+      // Single-origin prod serves the client, the code API and the WebSocket on the game port.
+      ...(singleOrigin ? {} : { API: this.ports.api }),
       client: clientPort,
     });
-    if (mode === "prod") {
+    if (singleOrigin) {
       this.log("Building client...");
-      await this.processes.run("Building client", this.commands.build, this.config.gameDir);
+      // The client is built against the single-origin flag; at runtime it derives both endpoints from window.location.origin.
+      await this.processes.run("Building client", this.commands.build, this.config.gameDir, {
+        VITE_SAME_ORIGIN: "1",
+      });
     }
-    await this.startGameServer(mode);
-    if (mode === "prod") await this.serveProduction(clientPort);
-    else await this.startClientDev();
+    await this.startGameServer(mode, gamePort, singleOrigin);
+    if (!singleOrigin) await this.startClientDev();
 
     const url = `http://localhost:${clientPort}`;
     this.log(`Ready (${mode}): ${url}`);
@@ -91,12 +94,17 @@ export class Launcher<TState extends BaseGameState> {
     }
     this.log("Press Ctrl+C to stop");
     this.started = true;
+    const connection = this.connection(
+      args.skill,
+      gamePort,
+      singleOrigin ? gamePort : this.ports.api,
+    );
     if (demoRun) {
-      this.startDemo(demoRun.demo, demoRun.count, url, args.openBrowser, args.skill).catch(
+      this.startDemo(demoRun.demo, demoRun.count, connection, url, args.openBrowser).catch(
         (error: unknown) => this.log(`Demo stopped: ${this.messageOf(error)}`),
       );
     } else if (botsRun) {
-      this.startBots(botsRun.bots, botsRun.count, url, args.openBrowser, args.skill).catch(
+      this.startBots(botsRun.bots, botsRun.count, connection, url, args.openBrowser).catch(
         (error: unknown) => this.log(`Bots stopped: ${this.messageOf(error)}`),
       );
     } else {
@@ -109,7 +117,7 @@ export class Launcher<TState extends BaseGameState> {
     this.processes.stop();
   }
 
-  /** Leaves the bot or demo table (waiting at most a second), then stops every process and the static site. */
+  /** Leaves the bot or demo table (waiting at most a second), then stops every spawned process. */
   async stop(): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const patience = new Promise<void>((done) => {
@@ -121,7 +129,6 @@ export class Launcher<TState extends BaseGameState> {
       clearTimeout(timer);
     }
     this.processes.stop();
-    await this.site.close();
   }
 
   private show(url: string, openBrowser: boolean): void {
@@ -166,17 +173,23 @@ export class Launcher<TState extends BaseGameState> {
     this.log(`${label} is ready`);
   }
 
-  private async startGameServer(mode: LaunchMode): Promise<void> {
+  private async startGameServer(
+    mode: LaunchMode,
+    gamePort: number,
+    singleOrigin: boolean,
+  ): Promise<void> {
     this.log("Starting game server...");
+    const dist = join(this.config.gameDir, "dist");
     this.processes.start("game server", this.commands.server, this.config.gameDir, {
-      PORT: String(this.ports.game),
-      API_PORT: String(this.ports.api),
+      PORT: String(gamePort),
+      ...(singleOrigin ? { STATIC_DIR: dist } : { API_PORT: String(this.ports.api) }),
       // Host mode serves guests over the LAN; their browsers must reach and read the code API too.
       ...(mode === "host" ? { HOST: "0.0.0.0", ALLOWED_ORIGINS: "*" } : {}),
     });
     await this.waitUntilReady("Game server", () =>
-      this.probe.isGameServer(this.ports.game, this.ports.api),
+      this.probe.isGameServer(gamePort, singleOrigin ? gamePort : this.ports.api),
     );
+    if (singleOrigin) this.log(`Serving ${dist} on port ${gamePort}`);
   }
 
   private async startClientDev(): Promise<void> {
@@ -187,16 +200,14 @@ export class Launcher<TState extends BaseGameState> {
     );
   }
 
-  private async serveProduction(port: number): Promise<void> {
-    const dist = join(this.config.gameDir, "dist");
-    await this.site.serve(dist, port);
-    this.log(`Serving ${dist} on port ${port}`);
-  }
-
-  private connection(skill?: number): BotConnection & { bot: BotOptions } {
+  private connection(
+    skill: number | undefined,
+    gamePort: number,
+    apiPort: number,
+  ): BotConnection & { bot: BotOptions } {
     return {
-      endpoint: `ws://localhost:${this.ports.game}`,
-      apiPort: this.ports.api,
+      endpoint: `ws://localhost:${gamePort}`,
+      apiPort,
       bot: {
         log: (line: string) => this.log(`Bots: ${line}`),
         ...(skill !== undefined ? { skill } : {}),
@@ -207,11 +218,11 @@ export class Launcher<TState extends BaseGameState> {
   private async startBots(
     bots: LaunchBots<TState>,
     count: number,
+    connection: BotConnection & { bot: BotOptions },
     clientUrl: string,
     browser: boolean,
-    skill?: number,
   ): Promise<void> {
-    const table = new BotTable({ ...bots.kit, ...this.connection(skill) });
+    const table = new BotTable({ ...bots.kit, ...connection });
     this.table = table;
     const code = await table.open();
     this.log(`Room ${code}: bots join once you have entered your name`);
@@ -222,11 +233,11 @@ export class Launcher<TState extends BaseGameState> {
   private async startDemo(
     demo: LaunchDemo<TState>,
     count: number,
+    connection: BotConnection & { bot: BotOptions },
     clientUrl: string,
     browser: boolean,
-    skill?: number,
   ): Promise<void> {
-    const table: DemoTable<TState> = demo.create({ ...this.connection(skill), bots: count });
+    const table: DemoTable<TState> = demo.create({ ...connection, bots: count });
     this.table = table;
     const code = await table.open();
     this.log(`Demo room ${code}: watch-only, ${count + 1} bots play one game`);

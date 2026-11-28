@@ -130,6 +130,22 @@ describe("ProcessGroup", () => {
     expect(() => group().start("none", [], dir)).toThrow("none has no command");
   });
 
+  it("passes the given environment to the child", async () => {
+    await group().run(
+      "env-check",
+      [process.execPath, "-e", "process.exit(process.env.VITE_SAME_ORIGIN === '1' ? 0 : 1)"],
+      dir,
+      { VITE_SAME_ORIGIN: "1" },
+    );
+    await expect(
+      group().run(
+        "env-check",
+        [process.execPath, "-e", "process.exit(process.env.VITE_SAME_ORIGIN === '1' ? 0 : 1)"],
+        dir,
+      ),
+    ).rejects.toThrow("env-check failed (code 1)");
+  });
+
   it("runs a command to completion", async () => {
     await expect(group().run("ok", [process.execPath, "-e", "0"], dir)).resolves.toBeUndefined();
   });

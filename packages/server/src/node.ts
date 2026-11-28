@@ -8,7 +8,9 @@ import type { GameServerOptions } from "./createGameServer.js";
 import { toFetchRequest, writeNodeResponse } from "./nodeHttpAdapter.js";
 import { closeHttpServer, freePort } from "./probe.js";
 import type { RateLimits } from "./RateLimiter.js";
+import { staticDirFrom } from "./resolveStartOptions.js";
 import type { RoomCodeService } from "./services/RoomCodeService.js";
+import { mountStaticAndApi } from "./staticHandler.js";
 
 /** Options for `serveApi`. */
 export interface ServeApiOptions {
@@ -82,7 +84,9 @@ export async function serveApi(
 export interface NodeServerOptions extends Omit<GameServerOptions, "transport"> {
   /** Game server port; a free one when omitted. */
   port?: number;
-  /** Code API port; a free one when omitted. */
+  /** Directory of a built client to serve on the game port, alongside the code API. When set, the game port is the only listener — `apiPort` is not bound and the handle reports the game port for it. */
+  staticDir?: string;
+  /** Code API port; a free one when omitted. Unused when `staticDir` is set. */
   apiPort?: number;
   /** Interface the code API binds; loopback (or `HOST`) when omitted. */
   host?: string;
@@ -98,7 +102,7 @@ export class NodeServerHandle {
 
   constructor(
     readonly server: Server,
-    private readonly api: HttpServer,
+    private readonly api: HttpServer | undefined,
     readonly roomCodeService: RoomCodeService,
     readonly port: number,
     readonly apiPort: number,
@@ -113,8 +117,11 @@ export class NodeServerHandle {
   async stop(): Promise<void> {
     if (this.stopped) return;
     this.stopped = true;
-    this.api.closeAllConnections();
-    await closeHttpServer(this.api);
+    // Single-origin mode serves the API in-process on the game port; there is no separate API to close.
+    if (this.api !== undefined) {
+      this.api.closeAllConnections();
+      await closeHttpServer(this.api);
+    }
     await this.server.gracefullyShutdown(false);
   }
 }
@@ -126,14 +133,29 @@ function isEaddrinuse(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === "EADDRINUSE";
 }
 
-/** Runs the game server and its code API in this process, on the given ports or free ones. A free port that gets taken in the meantime is re-rolled (up to five attempts); a given port that is taken rejects immediately, leaving nothing open either way. */
+/**
+ * Runs the game server and its code API in this process, on the given ports or free ones.
+ * A free port that gets taken in the meantime is re-rolled (up to five attempts); a given port
+ * that is taken rejects immediately, leaving nothing open either way.
+ *
+ * With `staticDir` the game port is the only listener: the built client and `/api/*` are served
+ * by the game server's own HTTP transport, `apiPort` is not bound and the handle reports the game
+ * port for it.
+ */
 export async function startNodeServer(
   options: NodeServerOptions,
   /** Test seam: overrides how free ports are discovered. */
   hooks?: { freePort?: () => Promise<number> },
 ): Promise<NodeServerHandle> {
-  const { port: wantedPort, apiPort: wantedApiPort, ...serverOptions } = options;
-  if (wantedPort !== undefined && wantedPort === wantedApiPort) {
+  const {
+    port: wantedPort,
+    apiPort: wantedApiPort,
+    staticDir: wantedStaticDir,
+    ...serverOptions
+  } = options;
+  const staticDir = wantedStaticDir ?? staticDirFrom(process.env.STATIC_DIR);
+  // The different-ports guard applies only to the two-listener layout; in single-origin mode the game port hosts everything.
+  if (staticDir === undefined && wantedPort !== undefined && wantedPort === wantedApiPort) {
     throw new Error("The game server and the code API need different ports");
   }
   // One entry builds the service, the handler and the bind options; unset bind options fall back to the environment, so a launcher can steer the bind with HOST/ALLOWED_ORIGINS/TRUST_PROXY.
@@ -141,6 +163,25 @@ export async function startNodeServer(
   const discoverFreePort = hooks?.freePort ?? freePort;
   for (let attempt = 1; ; ++attempt) {
     const port = wantedPort ?? (await discoverFreePort());
+    if (staticDir !== undefined) {
+      try {
+        // Single-origin mode: one port serves the built client, the code API and the game server.
+        const server = await bootGameServer(
+          {
+            ...serverOptions,
+            roomCodeService: entry.roomCodeService,
+            express: (app) => mountStaticAndApi(app, entry.handler, staticDir),
+          },
+          port,
+        );
+        return new NodeServerHandle(server, undefined, entry.roomCodeService, port, port);
+      } catch (error) {
+        // A failed bind shuts the half-booted server down itself.
+        const retriable = isEaddrinuse(error) && wantedPort === undefined;
+        if (!retriable || attempt === MAX_PORT_ATTEMPTS) throw error;
+      }
+      continue;
+    }
     const apiPort = wantedApiPort ?? (await discoverFreePort());
     let api: HttpServer | undefined;
     try {

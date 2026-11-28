@@ -23,7 +23,7 @@ Press Ctrl+C to stop everything. If any of the three processes dies, the launche
 | `bun run launch <game>` | Dev mode (the default): game server, API and Vite with hot reload on `http://localhost:5173` |
 | `bun run launch <game> dev` | Same as `bun run launch <game>` |
 | `bun run launch <game> host` | Dev mode, and prints this machine's LAN addresses for guests |
-| `bun run launch <game> prod` | Builds the client, then serves it on `http://localhost:3000` next to the game server |
+| `bun run launch <game> prod` | Builds the client (with `VITE_SAME_ORIGIN=1`), then serves it on `http://localhost:3000` — one port, the game server, the client, `/api/resolve-code` and the game WebSocket |
 
 The root scripts `launch:dev`, `launch:host` and `launch:prod` do the same; with several games under `games/` they first ask which game to launch.
 
@@ -32,17 +32,30 @@ The launcher refuses to start if one of its ports is already in use.
 
 | Port | Used for |
 |---|---|
-| 2567 | Game server (WebSocket) |
-| 3001 | Room-code lookup API (`GET /api/resolve-code?code=ABCD`) |
+| 2567 | Game server (WebSocket) in dev/host |
+| 3001 | Room-code lookup API (`GET /api/resolve-code?code=ABCD`) in dev/host |
 | 5173 | Vite dev server (`launch`, `launch:dev`, `launch:host`) |
-| 3000 | Built client (`launch:prod`) |
+| 3000 | Built client and everything else (`launch:prod` — one port, the game server, the client, the code API and the game WebSocket) |
 
 The defaults are defined once, in `DEFAULT_PORTS` of `@openparty/launcher`; a test fails if the Vite preset's copy drifts. A game can move them by passing `ports` to its launch (the launcher then pins Vite to the dev client port with `--port`).
+
+## Single-origin mode
+
+`launch:prod` (and the game server with `STATIC_DIR` / the `staticDir` option of `startServer` / `startNodeServer`) runs on **one port** instead of three: the game server serves the built client, `GET /api/resolve-code` and the Colyseus WebSocket on the same port. The client is built with `VITE_SAME_ORIGIN=1`, so at run time it derives both endpoints from `window.location.origin` — over `http` and over `https` (the endpoint rides the page's scheme, forwarding to `wss://` when the page is served through TLS). A reverse proxy, a tunnel or a shared LAN address therefore exposes exactly one port, and a guest's browser talks to its own origin for the client, the API and the game.
+
+The layout is selected per process, not per launch:
+
+- `bun run launch <game> prod` — one listener on port **3000** (`DEFAULT_PORTS.production`): the build runs with `VITE_SAME_ORIGIN=1`, then the game server spawns with `PORT=3000` and `STATIC_DIR=<game>/dist`. No separate `StaticSite`, no `API_PORT`, and no separate API port to firewall.
+- The game server itself (`bun run launch <game> prod` is the bundled path; run `bun server.ts` with `STATIC_DIR=<dir>` yourself) takes the same option as `staticDir` or the env var. The built client is served by the game server's own HTTP transport: `index.html` at `/`, the file's own MIME type, 404 for a missing file or a folder, 400 for a malformed URL, and 404 for any path that resolves outside the served directory.
+- `launch`, `launch:dev` and `launch:host` stay on the three-port layout (2567/3001/5173): the client is not built and not served by the game server.
+
+In single-origin mode `API_PORT` is ignored (the frame reports the game port as `apiPort`), and the readiness probe checks the game port for both the WebSocket and the code API. `launch:prod` opens the game on the same URL the launcher would have opened for the static client.
+
 
 ## Playing Over LAN
 
 Players on the same network open `http://<YOUR-LAN-IP>:5173` (`:3000` with `launch:prod`). The client talks to the game server and the API
-on the same host name as the page, so no configuration is needed. Make sure your firewall lets other machines reach the client port, 2567 and 3001.
+on the same host name as the page, so no configuration is needed. In dev/host make sure your firewall lets other machines reach the client port, 2567 and 3001; in prod the single port 3000 covers all three.
 
 The room-code API binds to your own machine by default, so strangers cannot look up codes; for LAN play use `bun run launch <game> host`,
 which starts it on every interface and allows any origin (`HOST=0.0.0.0`, `ALLOWED_ORIGINS=*`). The game server (2567) is reachable from the LAN either way.
@@ -149,6 +162,7 @@ The reverse proxy itself is not exercised by this repo's tests. The forwarding r
 | `HOST` | `127.0.0.1` | Interface the room-code API binds; `0.0.0.0` for every interface (the game server listens on all of them anyway) |
 | `ALLOWED_ORIGINS` | loopback origins, any port | Comma-separated browser origins allowed to read the API; `*` for all. Needed when guests' pages are not on localhost |
 | `TRUST_PROXY` | off | Set `true` to key the code API's per-address throttle on the last hop of `X-Forwarded-For`; only behind a trusted reverse proxy that records the client's real address. See [Behind HTTPS and a reverse proxy](#behind-https-and-a-reverse-proxy) |
+| `STATIC_DIR` | — | Directory of a built client to serve on the game port, alongside the code API (single-origin mode). When set, the game port is the only listener: no separate API port is bound and `API_PORT` is ignored. See [Single-origin mode](#single-origin-mode) |
 | `WITCLASH_CONTENT_DIR` (WitClash) | `games/wit-clash/content/categories` | Directory holding WitClash's category files |
 
 Other server limits are set as options of `createGameServer` (see the [framework README](framework/README.md)), not environment variables: for example `maxRooms` caps the number of concurrent rooms (default 100); a create beyond the cap is refused with "Server is full". Rate limits (`rateLimits`) throttle player actions, name changes and `/api/resolve-code` per remote address; an exhausted address gets HTTP 429 with `Retry-After`.
@@ -164,6 +178,7 @@ Read by Vite at dev or build time.
 | `VITE_API_PORT` | `3001` | API port |
 | `VITE_SERVER_ENDPOINT` | — | Full game server URL (e.g. `wss://your-origin/game`); used verbatim, skips the host/port form. See [Behind HTTPS and a reverse proxy](#behind-https-and-a-reverse-proxy) |
 | `VITE_API_BASE` | — | Bare origin the client appends `/api/resolve-code` to (e.g. `https://your-origin` — no `/api` suffix); used verbatim, wins over `VITE_API_PORT` |
+| `VITE_SAME_ORIGIN` | — | Set to derive both endpoints from the page's own origin (`window.location.origin`): the same port serves the client, the code API and the game server. Used by `launch:prod`; the client builds its requests from the origin at run time, so no host or port is needed at build time. See [Single-origin mode](#single-origin-mode) |
 
 The launcher always uses the default ports. To move them, start the pieces yourself (below) and give the client the matching `VITE_GAME_PORT` and `VITE_API_PORT`.
 

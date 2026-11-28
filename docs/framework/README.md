@@ -935,9 +935,14 @@ Bun entry point (the only place that imports `bun`):
 ```ts
 import { startServer } from "@openparty/server/bun";
 await startServer({ games });   // WebSocket on PORT (2567) + /api/resolve-code on API_PORT (3001)
+
+// Single-origin mode: one port serves the built client, the code API and the WebSocket
+await startServer({ games, staticDir: "dist" });   // or env STATIC_DIR=<dir>; API_PORT ignored, one listener
 ```
 
-Elsewhere: `createGameServer({ games, roomCodeService?, transport?, maxPayloadBytes?, maxRooms?, reconnectMs?, emptyRoomGraceMs?, audienceSlots?, textFilter?, patchRateMs?, greet?, gracefullyShutdown? })` returns the Colyseus `Server`,
+`staticDir` (option or env `STATIC_DIR`) puts the server in single-origin mode on either runtime entry: the game port serves the built client (`index.html` at `/`, its own MIME type, 404 for a missing file or a folder or a path outside the directory, 400 for a malformed URL) and `/api/*` alongside the WebSocket, and no separate API port is bound. The shared sender is `serveStaticFile` (also what the launcher's `StaticSite` wraps); the game server must answer matchmake requests before it serves the rest, so the built client runs at `/` next to `/matchmake/*`. `apiPort` is not used in that mode (`NodeServerHandle.apiPort` reports the game port), and the different-ports guard of `startNodeServer` does not apply.
+
+Elsewhere: `createGameServer({ games, roomCodeService?, transport?, maxPayloadBytes?, maxRooms?, reconnectMs?, emptyRoomGraceMs?, audienceSlots?, textFilter?, patchRateMs?, greet?, gracefullyShutdown?, express? })` returns the Colyseus `Server`,
 and `createApiHandler(roomCodeService, { allowedOrigins?, limiter?, resolveCode?, trustProxy? })` is the pure `(request, info?) => Response` behind `/api/resolve-code`: it answers with CORS allow headers only for origins in `allowedOrigins` (exact origins or `scheme://host:*` patterns — the `*` stands for a port, so digits only; `"*"` for all) — by default loopback on any port, the dev client — echoing the origin; in list mode every response also carries `Vary: Origin`, so a shared cache cannot serve one origin's CORS headers to another; a disallowed origin gets no allow headers, so the browser blocks it while non-browser callers still get the answer. An `OPTIONS` preflight is answered with 204 before spending any throttle budget. The HTTP entries (`serveApi`, the Bun `startServer`) forward the request's method and headers and pass `{ remoteAddress }` as the second argument, and they bind the code API to loopback by default: `host` (or env `HOST`) picks another interface, `allowedOrigins` (or env `ALLOWED_ORIGINS`, comma-separated, `*` for all) widens who may read it, and `trustProxy` (or env `TRUST_PROXY=true`) keys the throttle on the last hop of `X-Forwarded-For` instead of the socket address — only when every request passes a trusted reverse proxy that records the client's real address; otherwise clients behind one proxy share a single bucket, and a direct caller could split it by spoofing the header. The Node entry never lets one request take the process down: a method Node's parser accepts but the `Request` constructor forbids (such as `TRACE`) gets 405, and a handler failure gets a fixed 500 JSON body — the exception is logged, not sent to the client.
 `greet` (default `true`) prints the Colyseus start-up banner; `gracefullyShutdown` (default `true`) registers the Colyseus `SIGINT`/`SIGTERM` handlers that shut the server down. `bootTestServer` sets both to `false`, so a test run prints no banner and no `MaxListenersExceededWarning`; a test that starts a server itself passes the same two.
 The largest accepted WebSocket frame is `maxPayloadBytes` (default `DEFAULT_MAX_PAYLOAD_BYTES`, 4096), enforced on both transports; a bigger frame closes only that connection (code 1009) and leaves the room and its other players untouched.
@@ -1004,7 +1009,7 @@ import { GameConnectionManager } from "@openparty/game-client";
 const manager = new GameConnectionManager<ButtonState>({
   endpoint: "http://localhost:2567",   // game server
   roomName: "button",                  // as registered with createGameServer
-  apiPort: 3001,                       // /api/resolve-code, default 3001
+  apiPort: 3001,                       // /api/resolve-code, default 3001 (ignored with apiBase)
   storagePrefix: "button",             // browser storage namespace
   rootSchema: ButtonState,             // your state class (browser-safe: see below)
   syncTimeoutMs: 10000,                // optional: give up if the first state takes longer (default 10000)
@@ -1016,6 +1021,8 @@ await manager.create();                // or: await manager.join("ABCD") / joinA
 manager.setName("Ada");
 const result = await manager.sendAction("PRESS", { power: 3 });
 ```
+
+Every game's `main.ts` wires the manager through `clientConfig`: it returns a `resolveEndpoints()` that derives the endpoints from the page's host and protocol with the `VITE_*` build-env overrides, plus the share-link readers. With `VITE_SAME_ORIGIN` set (what `launch:prod` builds with), `resolveEndpoints()` instead returns `window.location.origin` for both `endpoint` and `apiBase` — the same port serves the client, the code API and the game server, so the page needs nothing else. `apiBase` is the origin the client reads codes from (`<apiBase>/api/resolve-code`); `apiPort` is ignored whenever `apiBase` is set, and the manager prefers `apiBase` over it.
 
 | Member | |
 |---|---|
@@ -1462,11 +1469,11 @@ await launch(buttonPackage, { gameDir: fileURLToPath(new URL(".", import.meta.ur
 bot pacing) merged in. The port defaults live in one place — `DEFAULT_PORTS` of `@openparty/launcher`; a test fails if the Vite
 preset's copy drifts — and `launch` forwards an optional `ports` (a partial of it), which the launcher pins Vite to with `--port`.
 
-`gameDir` holds `server.ts` (run with env `PORT` and `API_PORT`), a `package.json` with `dev` and `build` scripts, and the built `dist/`.
+`gameDir` holds `server.ts` (run with env `PORT` and `API_PORT` in dev/host; `PORT` and `STATIC_DIR` in prod), a `package.json` with `dev` and `build` scripts, and the built `dist/`.
 
 | Argument | What |
 |---|---|
-| `dev` (default) / `host` / `prod` | Vite with hot reload on 5173 / the same plus the LAN addresses guests join on / build, then serve `dist/` on 3000 |
+| `dev` (default) / `host` / `prod` | Vite with hot reload on 5173 / the same plus the LAN addresses guests join on / build the client with `VITE_SAME_ORIGIN=1`, then serve it on one port (3000) — the game server, the client, `/api/resolve-code` and the game WebSocket |
 | `--no-browser` | do not open a browser tab |
 | `--bots[=N]` | open a room for you and seat N bots (1 to `bots.max`, default `bots.default` or 3) once you have entered your name |
 | `--demo[=N]` | a watch-only room that N bots plus a host bot play alone; the browser opens its TV view (`demo.min` to `demo.max`). Excludes `--bots` |

@@ -1,5 +1,7 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, request as httpRequest, type Server } from "node:http";
-import { networkInterfaces } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
+import { join } from "node:path";
 import type { LogFields, Logger } from "@openparty/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { type NodeServerHandle, serveApi, startNodeServer } from "../src/node.js";
@@ -320,6 +322,96 @@ describe("serveApi", () => {
     expect((await ask("203.0.113.7")).status).toBe(404);
     // the spoofed header changes nothing: one socket, one bucket
     expect((await ask("203.0.113.8")).status).toBe(429);
+  });
+});
+
+describe("startNodeServer with staticDir", () => {
+  const probe = new ServerProbe();
+
+  it("serves the client, the code API and the WebSocket on the game port", async () => {
+    const root = await mkdtemp(join(tmpdir(), "start-node-static-"));
+    const dist = join(root, "dist");
+    await mkdir(dist);
+    await writeFile(join(dist, "index.html"), "<h1>built client</h1>");
+    const handle = await start({ games: GAMES, staticDir: dist });
+    try {
+      expect(handle.port).toBe(handle.apiPort);
+      const home = await fetch(`http://127.0.0.1:${handle.port}/`);
+      expect(home.status).toBe(200);
+      expect(await home.text()).toContain("built client");
+      const api = await fetch(`http://127.0.0.1:${handle.port}/api/resolve-code?code=ZZZZ`);
+      expect(api.status).toBe(404);
+      expect(await api.json()).toHaveProperty("error");
+      expect(await probe.isGameServer(handle.port, handle.port)).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  });
+
+  it("does not apply the different-ports guard", async () => {
+    const port = await freePort();
+    const handle = await start({
+      games: GAMES,
+      staticDir: await mkdtemp(join(tmpdir(), "start-node-static-")),
+      port,
+      apiPort: port,
+    });
+    await handle.stop();
+    expect(await probe.canConnect(port)).toBe(false);
+  });
+
+  it("refuses a path outside the static directory", async () => {
+    const root = await mkdtemp(join(tmpdir(), "start-node-static-"));
+    const dist = join(root, "dist");
+    await mkdir(dist);
+    await writeFile(join(dist, "index.html"), "<h1>built client</h1>");
+    await writeFile(join(root, "secret.txt"), "secret");
+    const handle = await start({ games: GAMES, staticDir: dist });
+    try {
+      const response = await fetch(`http://127.0.0.1:${handle.port}/..%2Fsecret.txt`);
+      expect(response.status).toBe(404);
+    } finally {
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  });
+
+  it("gives up after five attempts when every discovered port is taken", async () => {
+    const first = await start({ games: GAMES });
+    const root = await mkdtemp(join(tmpdir(), "start-node-static-"));
+    const dist = join(root, "dist");
+    await mkdir(dist);
+    try {
+      await expect(
+        start(
+          { games: GAMES, staticDir: dist },
+          {
+            freePort: async () => first.port,
+          },
+        ),
+      ).rejects.toMatchObject({ code: "EADDRINUSE" });
+    } finally {
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  });
+
+  it("re-rolls the static game port that got taken in the meantime", async () => {
+    const first = await start({ games: GAMES });
+    const root = await mkdtemp(join(tmpdir(), "start-node-static-"));
+    const dist = join(root, "dist");
+    await mkdir(dist);
+    let calls = 0;
+    try {
+      const handle = await start(
+        { games: GAMES, staticDir: dist },
+        {
+          freePort: async () => (calls++ === 0 ? first.port : await freePort()),
+        },
+      );
+      expect(calls).toBe(2); // one failed attempt, then a free port
+      expect(await probe.isGameServer(handle.port, handle.port)).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
   });
 });
 

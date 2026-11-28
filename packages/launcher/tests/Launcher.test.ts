@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
@@ -12,7 +12,7 @@ import { ClientMessage, PROTOCOL_VERSION } from "@openparty/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Launcher } from "../src/Launcher.js";
 import { type BrowserSpawner, lanUrls } from "../src/network.js";
-import type { LaunchConfig, LaunchPorts } from "../src/types.js";
+import type { LaunchConfig, LaunchDemo, LaunchPorts } from "../src/types.js";
 import { TAP_ROOM, TapState } from "./fixtures/tapGame.js";
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "game");
@@ -167,17 +167,19 @@ describe("Launcher", () => {
             build: [
               process.execPath,
               "-e",
-              `require('fs').writeFileSync(${JSON.stringify(marker)}, 'x')`,
+              `require('fs').writeFileSync(${JSON.stringify(marker)}, String(process.env.VITE_SAME_ORIGIN ?? ""))`,
             ],
           },
         });
         await launcher.start({ mode: "prod", openBrowser: true });
         expect(existsSync(marker)).toBe(true);
+        expect(readFileSync(marker, "utf8")).toBe("1");
         const url = `http://localhost:${ports.production}`;
         expect(opened).toEqual([url]);
         expect(await (await fetch(`${url}/`)).text()).toContain("built client");
         expect(logs.some((line) => line.startsWith("Serving "))).toBe(true);
         expect(logs).toContain(`Ready (prod): ${url}`);
+        expect(await new ServerProbe().isGameServer(ports.production, ports.production)).toBe(true);
       } finally {
         await launcher?.stop();
         await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -199,6 +201,121 @@ describe("Launcher", () => {
         "Building client failed (code 3)",
       );
       expect(await isFree(ports.game)).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "ignores a taken API port in prod mode: the game port serves the client, API and WebSocket",
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), "launcher-prod-api-"));
+      await mkdir(join(dir, "dist"));
+      await writeFile(join(dir, "dist", "index.html"), "<h1>built client</h1>");
+      const blocker = createServer();
+      blockers.push(blocker);
+      await new Promise<void>((done) => blocker.listen(ports.api, done));
+      let launcher: Launcher<TapState> | undefined;
+      try {
+        launcher = launcherOf({
+          gameDir: dir,
+          commands: {
+            server: ["bun", join(GAME_DIR, "server.ts")],
+            build: [process.execPath, "-e", "0"],
+          },
+        });
+        await launcher.start({ mode: "prod", openBrowser: false });
+        const url = `http://localhost:${ports.production}`;
+        expect(await (await fetch(`${url}/`)).text()).toContain("built client");
+        expect(await new ServerProbe().isGameServer(ports.production, ports.production)).toBe(true);
+      } finally {
+        await launcher?.stop();
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "seats bots in a room opened in prod mode",
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), "launcher-prod-bots-"));
+      await mkdir(join(dir, "dist"));
+      await writeFile(join(dir, "dist", "index.html"), "<h1>built client</h1>");
+      let launcher: Launcher<TapState> | undefined;
+      try {
+        launcher = launcherOf({
+          gameDir: dir,
+          bots: { kit, max: 3 },
+          commands: {
+            server: ["bun", join(GAME_DIR, "server.ts")],
+            build: [process.execPath, "-e", "0"],
+          },
+        });
+        await launcher.start({ mode: "prod", openBrowser: true, bots: 1 });
+        await waitFor(() => opened.length === 1, "the join link", 10_000);
+        const link = new URL(opened[0] ?? "");
+        expect(link.origin).toBe(`http://localhost:${ports.production}`);
+        const code = link.searchParams.get("code") ?? "";
+        expect(code).not.toBe("");
+        const roomId = await resolveRoomCode(`http://localhost:${ports.production}`, code);
+        const playerId = crypto.randomUUID();
+        const room = await new Client(`ws://localhost:${ports.production}`).joinById<TapState>(
+          roomId,
+          {
+            playerId,
+            seatSecret: crypto.randomUUID() + crypto.randomUUID(),
+            protocolVersion: PROTOCOL_VERSION,
+          },
+          TapState,
+        );
+        leavers.push(() => room.leave(true));
+        await claimName(room, playerId, "Ann");
+        await waitFor(() => logs.includes(`Bot 1 joined ${code}`), "the bot to join", 10_000);
+        expect(room.state.players.size).toBe(2);
+        await launcher.stop();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "opens the TV view of a demo room in prod mode",
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), "launcher-prod-demo-"));
+      await mkdir(join(dir, "dist"));
+      await writeFile(join(dir, "dist", "index.html"), "<h1>built client</h1>");
+      const demo: LaunchDemo<TapState> = {
+        min: 1,
+        max: 3,
+        create: (options) =>
+          new DemoTable<TapState>({
+            ...kit,
+            ...options,
+            bot: { ...options.bot, ...quick },
+            isFinished: (state) => state.done,
+          }),
+      };
+      let launcher: Launcher<TapState> | undefined;
+      try {
+        launcher = launcherOf({
+          gameDir: dir,
+          demo,
+          commands: {
+            server: ["bun", join(GAME_DIR, "server.ts")],
+            build: [process.execPath, "-e", "0"],
+          },
+        });
+        await launcher.start({ mode: "prod", openBrowser: true, demo: 1 });
+        await waitFor(() => logs.includes("Demo finished; Ctrl+C to exit"), "the demo", 20_000);
+        const code = new URL(opened[0] ?? "").searchParams.get("tv") ?? "";
+        expect(code).not.toBe("");
+        expect(opened[0]?.startsWith(`http://localhost:${ports.production}/`)).toBe(true);
+      } finally {
+        await launcher?.stop();
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
     },
     TIMEOUT,
   );
@@ -346,10 +463,10 @@ describe("Launcher", () => {
     "forwards --bot-skill to the demo table and omits it when the flag is absent",
     async () => {
       const seen: Array<BotConnection & { bots: number }> = [];
-      const demo = {
+      const demo: LaunchDemo<TapState> = {
         min: 1,
         max: 3,
-        create: (options: BotConnection & { bots: number }) => {
+        create: (options) => {
           seen.push(options);
           return new DemoTable<TapState>({
             ...kit,

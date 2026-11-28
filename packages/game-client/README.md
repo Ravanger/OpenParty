@@ -18,7 +18,7 @@ One manager per app. `storagePrefix` namespaces the browser storage; `rootSchema
 import { GameConnectionManager, clientConfig } from "@openparty/game-client";
 
 const { resolveEndpoints } = clientConfig(import.meta.env);
-const { endpoint, apiPort, apiBase } = resolveEndpoints(); // page host:2567 and API 3001, or the VITE_* overrides
+const { endpoint, apiPort, apiBase } = resolveEndpoints(); // page host + ports, or the VITE_* overrides
 export const manager = new GameConnectionManager<ButtonState>({
   endpoint,
   roomName: "button",        // as registered on the server
@@ -30,9 +30,11 @@ export const manager = new GameConnectionManager<ButtonState>({
 void manager.resume();       // page load: stored token, then stored room code
 ```
 
-`clientConfig(env = {})` is the client half of a game's `main.ts`: it returns a `resolveEndpoints()` that reads the `VITE_*` overrides of `env` (the `ClientEnv` keys `VITE_SERVER_HOST`, `VITE_GAME_PORT`, `VITE_API_PORT`, `VITE_SERVER_ENDPOINT`, `VITE_API_BASE`; other env keys are ignored) against the page's own host and protocol, plus `readUrlCode(search?)` and `readUrlTvCode(search?)` for share links. Pass `import.meta.env`; its typing stays at the call site.
+`clientConfig(env = {})` is the client half of a game's `main.ts`: it returns a `resolveEndpoints()` that reads the `VITE_*` overrides of `env` (the `ClientEnv` keys `VITE_SERVER_HOST`, `VITE_GAME_PORT`, `VITE_API_PORT`, `VITE_SERVER_ENDPOINT`, `VITE_API_BASE`, `VITE_SAME_ORIGIN`; other env keys are ignored) against the page's own host and protocol, plus `readUrlCode(search?)` and `readUrlTvCode(search?)` for share links. Pass `import.meta.env`; its typing stays at the call site.
 
-The lower-level `resolveEndpoints(overrides, pageHost, pageProtocol?)` takes string overrides `{ host?, gamePort?, apiPort?, endpoint?, apiBase? }` and an optional page protocol (`window.location.protocol`, default `"http:"`), so a phone on `http://192.168.1.50:5173` talks to `192.168.1.50:2567` — and an HTTPS page gets `https://…` instead of a mixed-content `http://…`. An `endpoint` override is returned verbatim (for example `wss://your-origin/game` behind a reverse proxy); an `apiBase` override is returned verbatim, and the manager prefers it over `apiPort`: it calls `<apiBase>/api/resolve-code` with no port appended. See [HOSTING.md](../../docs/HOSTING.md#behind-https-and-a-reverse-proxy).
+With `VITE_SAME_ORIGIN` set, the page's own origin is the whole configuration: the client-derived `endpoint` and `apiBase` are both `window.location.origin` verbatim, and `apiPort` is the origin's numeric port (the protocol's default, 80 or 443, when the origin has none) — the origin serves the client, the code API and the game server. It wins over every other override and exists for single-origin hosting (`launch:prod`): a tunnel or shared LAN address exposes one port, and the page computes everything from its own address.
+
+The lower-level `resolveEndpoints(overrides, pageHost, pageProtocol?)` takes string overrides `{ host?, gamePort?, apiPort?, endpoint?, apiBase?, origin? }` and an optional page protocol (`window.location.protocol`, default `"http:"`): a phone on `http://192.168.1.50:5173` talks to `192.168.1.50:2567` — and an HTTPS page gets `https://…` instead of a mixed-content `http://…`. An `origin` override (a bare origin such as `https://example.com`) makes `endpoint` and `apiBase` both that origin verbatim, and `apiPort` the origin's numeric port (protocol default 80 or 443 when absent) — unused with `apiBase`, and it wins over every other override. An `endpoint` override is returned verbatim (for example `wss://your-origin/game` behind a reverse proxy); an `apiBase` override is returned verbatim, and the manager prefers it over `apiPort`: it calls `<apiBase>/api/resolve-code` with no port appended. See [HOSTING.md](../../docs/HOSTING.md#behind-https-and-a-reverse-proxy).
 
 Every client-owned message is replaceable through the `strings` option: pass a partial `ClientStrings` table (defaults in `defaultClientStrings`) — the room-code validation text, the `NOT_CONNECTED`, `INVALID_ACTION`, `BAD_REPLY`, `CONNECTION_LOST`, `ROOM_NOT_FOUND` errors, and the two state-sync rejection messages (`syncDisconnected`, `syncTimedOut`). `strings.errors[code]` overrides the text of any code that lands in `lastServerError`; the server's own `message` is used only as a fallback when the table has no entry for the code.
 

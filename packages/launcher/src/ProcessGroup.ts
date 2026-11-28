@@ -44,10 +44,15 @@ export class ProcessGroup {
     });
   }
 
-  /** Runs a command; resolves when it exits with 0, otherwise rejects with a {@link CommandError} carrying the child's exit code. */
-  run(label: string, command: string[], cwd: string): Promise<void> {
+  /** Runs a command; resolves when it exits with 0, otherwise rejects with a {@link CommandError} carrying the child's exit code. `env` is merged over the parent environment. */
+  run(
+    label: string,
+    command: string[],
+    cwd: string,
+    env: Record<string, string> = {},
+  ): Promise<void> {
     return new Promise((done, reject) => {
-      const child = this.spawnChild(label, command, cwd, {});
+      const child = this.spawnChild(label, command, cwd, env);
       child.on("error", (error) => {
         const failure: CommandError = new Error(`${label} failed to start: ${error.message}`);
         reject(failure);

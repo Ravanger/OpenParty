@@ -74,6 +74,7 @@ describe("clientConfig().resolveEndpoints", () => {
     VITE_API_PORT: undefined,
     VITE_SERVER_ENDPOINT: undefined,
     VITE_API_BASE: undefined,
+    VITE_SAME_ORIGIN: undefined,
     ...over,
   });
 
@@ -118,6 +119,38 @@ describe("clientConfig().resolveEndpoints", () => {
     expect(clientConfig(mockEnv()).resolveEndpoints().endpoint).toBe("https://example.com:2567");
   });
 
+  it("uses the page origin for both endpoints when VITE_SAME_ORIGIN is set", () => {
+    vi.stubGlobal("window", {
+      location: { hostname: "localhost", protocol: "http:", origin: "http://localhost:3000" },
+    });
+    expect(clientConfig(mockEnv({ VITE_SAME_ORIGIN: "1" })).resolveEndpoints()).toEqual({
+      endpoint: "http://localhost:3000",
+      apiPort: 3000,
+      apiBase: "http://localhost:3000",
+    });
+  });
+
+  it("uses the full page origin over https, where the endpoint is not served on 2567", () => {
+    vi.stubGlobal("window", {
+      location: { hostname: "example.com", protocol: "https:", origin: "https://example.com" },
+    });
+    expect(clientConfig(mockEnv({ VITE_SAME_ORIGIN: "1" })).resolveEndpoints()).toEqual({
+      endpoint: "https://example.com",
+      apiPort: 443,
+      apiBase: "https://example.com",
+    });
+  });
+
+  it("ignores VITE_SAME_ORIGIN when unset or empty", () => {
+    vi.stubGlobal("window", {
+      location: { hostname: "example.com", protocol: "https:", origin: "https://example.com" },
+    });
+    expect(clientConfig(mockEnv({ VITE_SAME_ORIGIN: "" })).resolveEndpoints()).toEqual({
+      endpoint: "https://example.com:2567",
+      apiPort: 3001,
+    });
+  });
+
   it("falls back to the page host with no env", () => {
     vi.stubGlobal("window", { location: { hostname: "localhost" } });
     expect(clientConfig().resolveEndpoints().endpoint).toContain("localhost");
@@ -152,5 +185,44 @@ describe("readUrlTvCode", () => {
   it("defaults to the page URL", () => {
     vi.stubGlobal("window", { location: { search: "?tv=QRST", hostname: "localhost" } });
     expect(readUrlTvCode()).toBe("QRST");
+  });
+});
+
+describe("resolveEndpoints with origin", () => {
+  it("makes endpoint and apiBase the origin, apiPort its numeric port", () => {
+    expect(resolveEndpoints({ origin: "http://localhost:3000" }, "ignored")).toEqual({
+      endpoint: "http://localhost:3000",
+      apiPort: 3000,
+      apiBase: "http://localhost:3000",
+    });
+  });
+
+  it("uses the protocol's default port when the origin has none", () => {
+    expect(resolveEndpoints({ origin: "https://example.com" }, "ignored").apiPort).toBe(443);
+    expect(resolveEndpoints({ origin: "http://example.com" }, "ignored").apiPort).toBe(80);
+  });
+
+  it("keeps a path in the origin verbatim", () => {
+    expect(resolveEndpoints({ origin: "wss://proxy.example/game" }, "ignored")).toEqual({
+      endpoint: "wss://proxy.example/game",
+      apiPort: 443,
+      apiBase: "wss://proxy.example/game",
+    });
+  });
+
+  it("wins over every other override", () => {
+    expect(
+      resolveEndpoints(
+        {
+          origin: "https://example.com",
+          endpoint: "wss://proxy.example/game",
+          apiBase: "https://other.example",
+          host: "h",
+          gamePort: "1",
+          apiPort: "2",
+        },
+        "ignored",
+      ),
+    ).toEqual({ endpoint: "https://example.com", apiPort: 443, apiBase: "https://example.com" });
   });
 });

@@ -20,7 +20,7 @@ await runLauncher(
 );
 ```
 
-`gameDir` must contain `server.ts` (run with env `PORT` and `API_PORT`), a `package.json` with `dev` and `build` scripts, and (for `prod`) the built `dist/`. `bun run launch <game>` runs it through `scripts/game.ts`.
+`gameDir` must contain `server.ts` (run with env `PORT` and `API_PORT` in dev/host; with env `STATIC_DIR` in prod), a `package.json` with `dev` and `build` scripts, and (for `prod`) the built `dist/`. `bun run launch <game>` runs it through `scripts/game.ts`.
 
 ## Modes and flags
 
@@ -28,11 +28,13 @@ await runLauncher(
 |---|---|
 | `dev` (default) | game server, API and Vite with hot reload, on the `DEFAULT_PORTS` ports (2567, 3001, 5173) |
 | `host` | the same, plus the LAN addresses guests join on |
-| `prod` | build, then serve `dist/` on the production port (3000) |
+| `prod` | build the client with `VITE_SAME_ORIGIN=1`, then serve it on the production port (3000): one listener, the game server, the client, `/api/resolve-code` and the game WebSocket |
 | `--no-browser` | do not open a browser tab |
 | `--bots[=N]` | open a room for you and seat N bots once you have entered your name |
 | `--demo[=N]` | a watch-only room that N bots plus a host bot play alone; the browser opens its TV view. Excludes `--bots` |
 | `--bot-skill=<0..1>` | how well the bots play, 0 easy to 1 hard (default 0.5); applies to the `--bots` or `--demo` table this launch opens and is refused without one |
+
+In prod mode no separate API port is bound: the game server serves `dist/` on the production port (`spawn env` `PORT=<production>` and `STATIC_DIR=<gameDir>/dist`), so `API_PORT` is ignored and the bot table points `apiPort` at the same port as `endpoint`. In dev and host modes the game server runs with `PORT` and `API_PORT` and the separate API port stays as documented in [HOSTING.md](../../docs/HOSTING.md).
 
 The launcher refuses to start when a port is taken, stops everything on Ctrl+C or a closed terminal (SIGHUP), kills every spawned process if it crashes or the process exits, and exits 1 if a service dies.
 
