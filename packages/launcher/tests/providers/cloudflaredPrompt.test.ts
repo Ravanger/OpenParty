@@ -19,7 +19,7 @@ vi.mock("node:readline", () => ({
 
 import { CloudflaredProvider } from "../../src/providers/cloudflared.js";
 
-describe("CloudflaredProvider default prompt", () => {
+describe("CloudflaredProvider default confirmation", () => {
   beforeEach(() => {
     readlineSkies.state.closeCalls = 0;
     readlineSkies.state.questionCalls.length = 0;

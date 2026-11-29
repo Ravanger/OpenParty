@@ -110,7 +110,7 @@ const defaultOptions = (overrides: Record<string, unknown> = {}) => ({
   arch: "x64",
   isInteractive: () => true,
   pathEnv: "",
-  prompt: async () => true,
+  confirmFn: async () => true,
   ...overrides,
 });
 
@@ -161,7 +161,7 @@ describe("CloudflaredProvider PATH resolution", () => {
     const provider = new CloudflaredProvider({
       ...defaultOptions(),
       isInteractive: () => false,
-      prompt: vi.fn(async () => true),
+      confirmFn: vi.fn(async () => true),
     });
     await expect(provider.start(3000)).rejects.toThrow(/github\.com\/cloudflare\/cloudflared/);
     expect(provider).toBeDefined();
@@ -170,7 +170,7 @@ describe("CloudflaredProvider PATH resolution", () => {
   it("refuses with the manual-install hint when the host declines the download", async () => {
     const provider = new CloudflaredProvider({
       ...defaultOptions(),
-      prompt: vi.fn(async () => false),
+      confirmFn: vi.fn(async () => false),
       fetchFn: vi.fn() as never,
     });
     await expect(provider.start(3000)).rejects.toThrow(/github\.com\/cloudflare\/cloudflared/);
@@ -535,7 +535,7 @@ describe("CloudflaredProvider default filesystem", () => {
         spawnFn: spawnFn as never,
         pathEnv: "",
         isInteractive: () => true,
-        prompt: vi.fn(async () => true),
+        confirmFn: vi.fn(async () => true),
       });
       const handlePromise = provider.start(3000);
       await vi.waitFor(() => expect(tunnel.spawned.called).toBe(true));
@@ -568,7 +568,7 @@ describe("CloudflaredProvider default filesystem", () => {
         spawnFn: vi.fn(() => fakeChild() as never) as never,
         pathEnv: "",
         isInteractive: () => true,
-        prompt: vi.fn(async () => true),
+        confirmFn: vi.fn(async () => true),
       });
       await expect(provider.start(3000)).rejects.toThrow(/SHA-256 mismatch/);
       expect(existsSync(join(dir, "2026.11.2", "cloudflared"))).toBe(false);

@@ -53,8 +53,8 @@ export interface CloudflaredProviderOptions {
   pathEnv?: string;
   /** Whether stdin is an interactive terminal; default `process.stdin.isTTY`. */
   isInteractive?: () => boolean;
-  /** The y/N prompt; default reads one line from stdin. */
-  prompt?: (question: string) => Promise<boolean>;
+  /** The y/N confirmation; default reads one line from stdin. */
+  confirmFn?: (question: string) => Promise<boolean>;
   /** How long to wait for the tunnel to report its URL; default 30000. */
   readyTimeoutMs?: number;
 }
@@ -69,7 +69,7 @@ interface ResolvedCloudflaredProviderOptions {
   pathEnv: string;
   isInteractive: () => boolean;
   readyTimeoutMs: number;
-  prompt: ((question: string) => Promise<boolean>) | undefined;
+  confirmFn: ((question: string) => Promise<boolean>) | undefined;
 }
 
 interface ReleaseAsset {
@@ -110,7 +110,7 @@ const binaryNameFor = (platform: string): string =>
 /** The executable bit only exists on POSIX platforms. */
 const chmodable = (platform: string): boolean => platform !== "win32";
 
-const defaultPrompt = async (question: string): Promise<boolean> => {
+const defaultConfirm = async (question: string): Promise<boolean> => {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const answer = await new Promise<string>((done) => rl.question(question, done));
@@ -142,7 +142,7 @@ export class CloudflaredProvider implements PublicUrlProvider {
       fetchFn: options.fetchFn ?? globalThis.fetch,
       spawnFn: options.spawnFn ?? spawn,
       fs: options.fs ?? nodeFs,
-      prompt: options.prompt,
+      confirmFn: options.confirmFn,
     };
   }
 
@@ -163,8 +163,8 @@ export class CloudflaredProvider implements PublicUrlProvider {
       if (this.options.fs.existsSync(candidate)) return candidate;
     }
     if (!this.options.isInteractive()) throw new Error(MANUAL_HINT);
-    const prompt = this.options.prompt ?? defaultPrompt;
-    const wants = await prompt(
+    const confirmFn = this.options.confirmFn ?? defaultConfirm;
+    const wants = await confirmFn(
       `cloudflared is not on PATH. Download it into ${this.options.cacheDir}? [y/N] `,
     );
     if (!wants) throw new Error(MANUAL_HINT);
