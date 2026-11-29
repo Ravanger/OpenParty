@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { waitFor } from "@openparty/client-utils";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exitReason, killProcessGroup, taskkill } from "../src/kill.js";
 import { type CommandError, ProcessGroup, type ProcessGroupOptions } from "../src/ProcessGroup.js";
 
@@ -128,6 +128,35 @@ describe("ProcessGroup", () => {
 
   it("refuses an empty command", () => {
     expect(() => group().start("none", [], dir)).toThrow("none has no command");
+  });
+
+  it("reports a non-fatal child through onExit instead of onFailure", async () => {
+    const onExit = vi.fn();
+    group().start("tunnel", [process.execPath, "-e", EXIT_3], dir, {}, { fatal: false, onExit });
+    await waitFor(() => onExit.mock.calls.length > 0, "the onExit", 10_000);
+    expect(onExit).toHaveBeenCalledWith("tunnel exited unexpectedly (code 3)");
+    expect(failures).toEqual([]);
+  });
+
+  it("does not report a non-fatal child when the group stops", async () => {
+    const onExit = vi.fn();
+    const target = group();
+    target.start(
+      "idle",
+      [process.execPath, "-e", "setInterval(() => {}, 1000)"],
+      dir,
+      {},
+      { fatal: false, onExit },
+    );
+    target.stop();
+    await new Promise((done) => setTimeout(done, 200));
+    expect(onExit).not.toHaveBeenCalled();
+  });
+
+  it("refuses a non-fatal start without an onExit handler", () => {
+    expect(() =>
+      group().start("tunnel", [process.execPath, "-e", EXIT_3], dir, {}, { fatal: false }),
+    ).toThrow(/non-fatal/);
   });
 
   it("passes the given environment to the child", async () => {

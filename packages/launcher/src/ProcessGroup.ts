@@ -20,6 +20,14 @@ export interface CommandError extends Error {
 export interface StartedChildOptions {
   /** `"pipe"` when the caller reads the child's stdout, `"inherit"` otherwise; default `"inherit"`. */
   stdio?: "inherit" | "pipe";
+  /**
+   * When `false`, the child is supervised by the caller instead of the group: an unexpected exit
+   * is reported through `onExit` rather than the group's failure callback (so the launcher can
+   * restart a tunnel instead of being marked failed). Default `true`.
+   */
+  fatal?: boolean;
+  /** How a non-fatal child reports an unexpected exit; required with `fatal: false`. */
+  onExit?: ((message: string) => void) | undefined;
 }
 
 /** Child processes of one launch: services that must stay up, commands that must finish, and one way to stop them all. */
@@ -33,7 +41,7 @@ export class ProcessGroup {
 
   /** `onFailure` hears about a service that dies or cannot start while the group is not stopping. */
   constructor(
-    private readonly onFailure: (message: string) => void,
+    private readonly onFailure: ((message: string) => void) | undefined = undefined,
     options: ProcessGroupOptions = {},
   ) {
     this.platform = options.platform ?? process.platform;
@@ -42,7 +50,7 @@ export class ProcessGroup {
     this.spawnFn = options.spawnFn ?? spawn;
   }
 
-  /** Spawns a long-running child that is killed on `stop`; an unexpected exit is reported through the failure callback. Returns the child so the caller can observe its output. */
+  /** Spawns a long-running child that is killed on `stop`; an unexpected exit is reported through the failure callback (or, for a non-fatal child, the `onExit` handler). Returns the child so the caller can observe its output. */
   start(
     label: string,
     command: string[],
@@ -50,12 +58,20 @@ export class ProcessGroup {
     env: Record<string, string> = {},
     options: StartedChildOptions = {},
   ): ChildProcess {
+    const fatal = options.fatal ?? true;
+    if (!fatal && options.onExit === undefined) {
+      throw new Error(`${label} is non-fatal and needs an onExit handler`);
+    }
+    const report = (message: string): void => {
+      if (fatal) this.onFailure?.(message);
+      else options.onExit?.(message);
+    };
     const child = this.spawnChild(label, command, cwd, env, options.stdio ?? "inherit");
-    child.on("error", (error) => this.onFailure(`${label} failed to start: ${error.message}`));
+    child.on("error", (error) => report(`${label} failed to start: ${error.message}`));
     child.on("exit", (code, signal) => {
       this.children.delete(child);
       if (!this.stopping) {
-        this.onFailure(`${label} exited unexpectedly (${exitReason(code, signal)})`);
+        report(`${label} exited unexpectedly (${exitReason(code, signal)})`);
       }
     });
     return child;

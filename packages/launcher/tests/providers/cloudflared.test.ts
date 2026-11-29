@@ -480,9 +480,9 @@ describe("CloudflaredProvider tunnel", () => {
   });
 });
 
-describe("CloudflaredProvider onFailure", () => {
+describe("CloudflaredProvider onEnded", () => {
   it("reports a tunnel that dies after it started", async () => {
-    const onFailure = vi.fn();
+    const onEnded = vi.fn();
     const tunnelChild = fakeChild();
     const spawnFn = vi.fn(() => tunnelChild as never);
     const provider = new CloudflaredProvider({
@@ -491,7 +491,7 @@ describe("CloudflaredProvider onFailure", () => {
       fs: fakeFs((path) => path === "/bin/cloudflared").fs,
       spawnFn: spawnFn as never,
     });
-    provider.onFailure = onFailure;
+    provider.onEnded = onEnded;
     const handlePromise = provider.start(3000);
     await vi.waitFor(() => {
       expect(spawnFn).toHaveBeenCalled();
@@ -502,9 +502,9 @@ describe("CloudflaredProvider onFailure", () => {
     tunnelChild.exitCode = 1;
     tunnelChild.emit("exit", 1, null);
     await vi.waitFor(() => {
-      expect(onFailure).toHaveBeenCalled();
+      expect(onEnded).toHaveBeenCalled();
     });
-    expect(onFailure.mock.calls[0]?.[0]).toMatch(/cloudflared exited unexpectedly/);
+    expect(onEnded.mock.calls[0]?.[0]).toMatch(/cloudflared exited unexpectedly/);
   });
 });
 

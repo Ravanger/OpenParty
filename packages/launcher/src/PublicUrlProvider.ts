@@ -10,8 +10,8 @@ export interface PublicUrlHandle {
 export interface PublicUrlProvider {
   /** The provider's name, used in `--online=<name>` and in refusal messages. */
   readonly name: string;
-  /** Called when the provider's tunnel process dies after it started; the launcher wires this to its failure path. */
-  onFailure?: (message: string) => void;
+  /** Called when the provider's tunnel process ends after it started; the launcher uses it to restart the tunnel. */
+  onEnded?: (message: string) => void;
   /** Starts the tunnel for `localPort`. Resolves with the public URL and its stop; rejects with a readable error and leaves nothing running. */
   start(localPort: number): Promise<PublicUrlHandle>;
 }

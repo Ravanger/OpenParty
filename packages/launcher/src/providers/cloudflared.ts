@@ -128,7 +128,7 @@ const defaultConfirm = async (question: string): Promise<boolean> => {
 export class CloudflaredProvider implements PublicUrlProvider {
   readonly name = "cloudflared";
   /** Called when the tunnel process dies after it started. */
-  onFailure?: (message: string) => void;
+  onEnded?: (message: string) => void;
   private readonly options: ResolvedCloudflaredProviderOptions;
 
   constructor(options: CloudflaredProviderOptions = {}) {
@@ -282,7 +282,7 @@ export class CloudflaredProvider implements PublicUrlProvider {
   /** Spawns the tunnel through a private ProcessGroup and resolves once it reports its public URL. */
   private startTunnel(binary: string, localPort: number): Promise<PublicUrlHandle> {
     return new Promise<PublicUrlHandle>((resolve, reject) => {
-      const processes = new ProcessGroup((message) => this.onFailure?.(message), {
+      const processes = new ProcessGroup(undefined, {
         spawnFn: this.options.spawnFn,
         platform: this.options.platform,
       });
@@ -291,7 +291,8 @@ export class CloudflaredProvider implements PublicUrlProvider {
         [binary, "tunnel", "--url", `http://localhost:${localPort}`],
         this.options.cacheDir,
         {},
-        { stdio: "pipe" },
+        // The tunnel is supervised by the launcher, which restarts it: exits are not fatal.
+        { stdio: "pipe", fatal: false, onExit: (message) => this.onEnded?.(message) },
       );
       let settled = false;
       const timer = setTimeout(() => {

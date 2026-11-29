@@ -59,4 +59,6 @@ export interface LaunchConfig<TState extends BaseGameState> {
   log?: (line: string) => void;
   /** Overrides the public-URL provider used by `--online`; defaults to the registry's provider for the flag's name. */
   publicUrlProvider?: PublicUrlProvider;
+  /** Base delay between tunnel restart attempts: attempt N waits this much times N. Default 1000. */
+  tunnelRetryDelayMs?: number;
 }

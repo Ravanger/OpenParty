@@ -56,6 +56,10 @@ describe("defaultUiStrings and the table", () => {
     expect(strings.podiumPlace(3)).toBe("3rd");
     expect(strings.codeCopied).toBe("Copied!");
     expect(strings.codeCopyFailed).toBe("Copy failed, read the code out");
+    expect(strings.onlineBadge).toBe("Online");
+    expect(strings.lanBadge).toBe("LAN");
+    expect(strings.copyLink).toBe("Copy link");
+    expect(strings.linkCopyFailed).toBe("Link copy failed, the link is on screen");
     expect(strings.howToPlay).toBe("How to play");
     expect(strings.closeSheet).toBe("Close");
     expect(strings.previousStep).toBe("Back");

@@ -73,6 +73,14 @@ export interface UiStrings {
   roomCodeLabel: string;
   /** The lobby's copy button. */
   copyCode: string;
+  /** The badge next to the room code when the page is served from a public address. */
+  onlineBadge: string;
+  /** The badge next to the room code when the page is served from a loopback, private-range or `.local` address. */
+  lanBadge: string;
+  /** The lobby's copy-link button. */
+  copyLink: string;
+  /** The waiting room's link-copy status when the clipboard is denied or unavailable. */
+  linkCopyFailed: string;
   /** The lobby line under the QR code, before the share link. */
   shareInstructions: string;
   /** The lobby waiting panel's title for a named guest. */
@@ -148,6 +156,10 @@ export const defaultUiStrings: UiStrings = {
   codeCopyFailed: "Copy failed, read the code out",
   roomCodeLabel: "Room Code",
   copyCode: "Copy",
+  onlineBadge: "Online",
+  lanBadge: "LAN",
+  copyLink: "Copy link",
+  linkCopyFailed: "Link copy failed, the link is on screen",
   shareInstructions: "Scan to join, or open",
   waitingForHost: "Waiting for the host to start the game...",
   playersHeading: (ready, min, max) => `Players (${ready} ready, ${min} to ${max} needed)`,

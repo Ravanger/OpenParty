@@ -89,7 +89,18 @@ bun run launch <game> --online
 - `cloudflared` from `PATH` is used as-is. Otherwise the host is asked once whether to download it (a y/N prompt; a non-interactive run refuses and prints the manual-install hint). Download happens once per release; no account, no token and no secret is stored anywhere.
 - The release metadata (`https://api.github.com/repos/cloudflare/cloudflared/releases/latest`) picks the asset for the platform and CPU (Linux amd64/arm64, macOS amd64/arm64, Windows amd64 — Windows ARM has no asset and is refused). The asset's SHA-256 digest from the release metadata is verified before the file is marked executable or run; a mismatch aborts the launch and deletes the file.
 - The binary is cached in `~/.cache/partygame/cloudflared/<version>/`; a Linux/Windows binary is used directly, a macOS `.tgz` is verified, then only the `cloudflared` entry is extracted with `tar` (nothing else is marked executable).
-- The tunnel process is supervised like the other services: stopping the launcher (Ctrl+C) or any service dying stops it, and an unexpected exit reports through the launcher's failure path.
+- The tunnel process is supervised like the other services: stopping the launcher (Ctrl+C) or any service dying stops it. An unexpected exit is **not** fatal — the launcher restarts the tunnel (see below).
+
+### When the link changes
+
+A Cloudflare Quick Tunnel reboots once in a while, and a dead tunnel gives a new public URL on restart. The launcher restarts a dying tunnel automatically — at most 3 attempts per death, with a backoff that grows per attempt (the `tunnelRetryDelayMs` launch config, a base of 1000 ms times the attempt number). Each successful restart logs `Link changed: <url>` (and `Public URL: <url>`) and re-prints the join link the same way the initial launch did — the opened browser tab, the bot/demo join links and the QR code in the waiting room all point at the new URL. If every attempt fails, the launcher logs `Tunnel is down ...` and keeps running: the game server and open rooms survive a tunnel restart, because they are local processes.
+
+Restarting gives a **new origin**, which means:
+
+- Guests must open the new link; anything they had bookmarked, in a QR code or on screen pointing at the old URL is dead.
+- A changed origin does **not** carry a guest's old seat: browser storage and cookies are per origin, so a guest who rejoins through the new link gets a fresh seat check — they re-enter their name. The seat is not carried across a tunnel restart (that needs a stable, account-based public URL, see #318).
+
+The waiting room shows an **Online** badge when the page is served from a public origin (anything not loopback, private-range or `.local`) and a **LAN** badge otherwise, with a **Copy link** button next to the share link; the copy-code button is unchanged.
 
 ### Quick-tunnel limits
 
@@ -97,7 +108,7 @@ A Cloudflare Quick Tunnel is free and account-less, but the address changes ever
 
 ### How to add a provider
 
-A `PublicUrlProvider` is `{ name, start(localPort) -> Promise<{ url, stop() }> }`. The launcher's provider registry (`packages/launcher/src/providers/index.ts`) maps names to constructors; add one and pass it through the launch config — a game can override the provider entirely with `publicUrlProvider`.
+A `PublicUrlProvider` is `{ name, start(localPort) -> Promise<{ url, stop() }> }`. The provider may also carry an optional `onEnded?: (message) => void`, called when its tunnel process ends after it started — that is the launcher's restart path, so a provider that knows its tunnel dies should report it there. The launcher's provider registry (`packages/launcher/src/providers/index.ts`) maps names to constructors; add one and pass it through the launch config — a game can override the provider entirely with `publicUrlProvider`.
 
 ## Playtesting alone
 
