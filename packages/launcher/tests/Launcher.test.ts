@@ -12,6 +12,7 @@ import { ClientMessage, PROTOCOL_VERSION } from "@openparty/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Launcher } from "../src/Launcher.js";
 import { type BrowserSpawner, lanUrls } from "../src/network.js";
+import type { PublicUrlProvider } from "../src/PublicUrlProvider.js";
 import type { LaunchConfig, LaunchDemo, LaunchPorts } from "../src/types.js";
 import { TAP_ROOM, TapState } from "./fixtures/tapGame.js";
 
@@ -698,6 +699,304 @@ describe("Launcher", () => {
       } finally {
         started.mockRestore();
         cleared.mockRestore();
+      }
+    },
+    TIMEOUT,
+  );
+});
+
+describe("Launcher --online", () => {
+  const fakeProvider = (url: string) => {
+    const stop = vi.fn();
+    const start = vi.fn(async (_localPort: number) => ({ url, stop }));
+    const provider: PublicUrlProvider = { name: "fake", start };
+    return { provider, start, stop };
+  };
+
+  const prodOnline = async (
+    fake: { provider: PublicUrlProvider },
+    extra: Partial<LaunchConfig<TapState>> = {},
+  ) => {
+    const dir = await mkdtemp(join(tmpdir(), "launcher-online-"));
+    await mkdir(join(dir, "dist"));
+    await writeFile(join(dir, "dist", "index.html"), "<h1>built client</h1>");
+    const launcher = launcherOf({
+      gameDir: dir,
+      commands: {
+        server: ["bun", join(GAME_DIR, "server.ts")],
+        build: [process.execPath, "-e", "0"],
+      },
+      publicUrlProvider: fake.provider,
+      ...extra,
+    });
+    return { dir, launcher };
+  };
+
+  it(
+    "passes the local port to the provider and opens the public URL",
+    async () => {
+      const fake = fakeProvider("https://fake-tunnel.example.test");
+      const { dir, launcher } = await prodOnline(fake);
+      try {
+        await launcher.start({ mode: "prod", openBrowser: true, online: true });
+        expect(fake.start).toHaveBeenCalledWith(ports.production);
+        expect(opened).toEqual(["https://fake-tunnel.example.test"]);
+        expect(logs).toContain("Ready (prod): https://fake-tunnel.example.test");
+        expect(logs).toContain("Public URL: https://fake-tunnel.example.test");
+        expect(logs.some((line) => line.startsWith("Online: guests need no account"))).toBe(true);
+        expect(logs.some((line) => line.startsWith("Guests on this network"))).toBe(true);
+        expect(logs).toContain("Press Ctrl+C to stop");
+        await launcher.stop();
+      } finally {
+        await launcher.stop();
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+      expect(fake.stop).toHaveBeenCalled();
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "opens the public join link in the browser with --bots",
+    async () => {
+      const fake = fakeProvider("https://fake-tunnel.example.test");
+      const { dir, launcher } = await prodOnline(fake, { bots: { kit, max: 3 } });
+      try {
+        await launcher.start({ mode: "prod", openBrowser: true, bots: 1, online: true });
+        await waitFor(() => opened.length === 1, "the join link", 10_000);
+        const link = new URL(opened[0] ?? "");
+        expect(link.origin).toBe("https://fake-tunnel.example.test");
+        expect(link.searchParams.get("code")).not.toBe("");
+        expect(logs).toContain(
+          `Room ${link.searchParams.get("code")}: bots join once you have entered your name`,
+        );
+        await launcher.stop();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "opens the public TV link in the browser with --demo",
+    async () => {
+      const demo: LaunchDemo<TapState> = {
+        min: 1,
+        max: 3,
+        create: (options) =>
+          new DemoTable<TapState>({
+            ...kit,
+            ...options,
+            bot: { ...options.bot, ...quick },
+            isFinished: (state) => state.done,
+          }),
+      };
+      const fake = fakeProvider("https://fake-tunnel.example.test");
+      const { dir, launcher } = await prodOnline(fake, { demo });
+      try {
+        await launcher.start({ mode: "prod", openBrowser: true, demo: 1, online: true });
+        await waitFor(() => opened.length === 1, "the TV link", 10_000);
+        const link = new URL(opened[0] ?? "");
+        expect(link.origin).toBe("https://fake-tunnel.example.test");
+        expect(link.searchParams.get("tv")).not.toBe("");
+        await launcher.stop();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "rejects start with the provider's error and leaves nothing running",
+    async () => {
+      const provider: PublicUrlProvider = {
+        name: "failing",
+        start: async () => {
+          throw new Error("tunnel refused");
+        },
+      };
+      const { dir, launcher } = await prodOnline({ provider });
+      try {
+        await expect(
+          launcher.start({ mode: "prod", openBrowser: false, online: true }),
+        ).rejects.toThrow("tunnel refused");
+        await launcher.stop();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "stops the tunnel when a later step fails after it started",
+    async () => {
+      const fake = fakeProvider("https://fake-tunnel.example.test");
+      const dir = await mkdtemp(join(tmpdir(), "launcher-online-fail-"));
+      await mkdir(join(dir, "dist"));
+      await writeFile(join(dir, "dist", "index.html"), "<h1>built client</h1>");
+      const launcher = launcherOf({
+        gameDir: dir,
+        commands: {
+          server: ["bun", join(GAME_DIR, "server.ts")],
+          build: [process.execPath, "-e", "0"],
+        },
+        openBrowser: () => {
+          throw new Error("browser failed");
+        },
+        publicUrlProvider: fake.provider,
+      });
+      try {
+        await expect(
+          launcher.start({ mode: "prod", openBrowser: true, online: true }),
+        ).rejects.toThrow("browser failed");
+        expect(fake.stop).toHaveBeenCalled();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "stops the tunnel when the launcher stops with a tunnel running",
+    async () => {
+      const fake = fakeProvider("https://fake-tunnel.example.test");
+      const { dir, launcher } = await prodOnline(fake);
+      try {
+        await launcher.start({ mode: "prod", openBrowser: false, online: true });
+        await launcher.stop();
+        expect(fake.stop).toHaveBeenCalled();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "killNow stops the tunnel synchronously",
+    async () => {
+      const fake = fakeProvider("https://fake-tunnel.example.test");
+      const { dir, launcher } = await prodOnline(fake);
+      try {
+        await launcher.start({ mode: "prod", openBrowser: false, online: true });
+        launcher.killNow();
+        expect(fake.stop).toHaveBeenCalled();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "rejects an online start when the registry knows no such provider",
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), "launcher-online-unknown-"));
+      await mkdir(join(dir, "dist"));
+      await writeFile(join(dir, "dist", "index.html"), "<h1>built client</h1>");
+      const launcher = launcherOf({
+        gameDir: dir,
+        commands: {
+          server: ["bun", join(GAME_DIR, "server.ts")],
+          build: [process.execPath, "-e", "0"],
+        },
+      });
+      try {
+        await expect(
+          launcher.start({ mode: "prod", openBrowser: false, online: "no-such-provider" }),
+        ).rejects.toThrow(/Unknown provider "no-such-provider"/);
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps the launcher running when the tunnel stop fails",
+    async () => {
+      const stop = vi.fn(async () => {
+        throw new Error("stop failed");
+      });
+      const provider: PublicUrlProvider = {
+        name: "fake",
+        start: async () => ({ url: "https://fake-tunnel.example.test", stop }),
+      };
+      const { dir, launcher } = await prodOnline({ provider });
+      try {
+        await launcher.start({ mode: "prod", openBrowser: false, online: true });
+        await expect(launcher.stop()).resolves.toBeUndefined();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "tolerates a tunnel stop that rejects during killNow",
+    async () => {
+      const stop = vi.fn(async () => {
+        throw new Error("stop failed");
+      });
+      const provider: PublicUrlProvider = {
+        name: "fake",
+        start: async () => ({ url: "https://fake-tunnel.example.test", stop }),
+      };
+      const { dir, launcher } = await prodOnline({ provider });
+      try {
+        await launcher.start({ mode: "prod", openBrowser: false, online: true });
+        launcher.killNow();
+        await new Promise((done) => setTimeout(done, 50));
+        expect(stop).toHaveBeenCalled();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+  it(
+    "wires the tunnel's onFailure into the launcher's failure path",
+    async () => {
+      const stop = vi.fn();
+      const provider: PublicUrlProvider = {
+        name: "fake",
+        start: async () => ({ url: "https://fake-tunnel.example.test", stop }),
+      };
+      const { dir, launcher } = await prodOnline({ provider });
+      try {
+        await launcher.start({ mode: "prod", openBrowser: false, online: true });
+        provider.onFailure?.("cloudflared exited unexpectedly (code 3)");
+        expect(failures).toContain("cloudflared exited unexpectedly (code 3)");
+        await launcher.stop();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+  it(
+    "does not report a tunnel failure before the launch is started",
+    async () => {
+      const stop = vi.fn();
+      const provider: PublicUrlProvider = {
+        name: "fake",
+        start: async () => {
+          provider.onFailure?.("cloudflared exited unexpectedly (code 3)");
+          return { url: "https://fake-tunnel.example.test", stop };
+        },
+      };
+      const { dir, launcher } = await prodOnline({ provider });
+      try {
+        await launcher.start({ mode: "prod", openBrowser: false, online: true });
+        expect(failures).toEqual([]);
+        await launcher.stop();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
     },
     TIMEOUT,

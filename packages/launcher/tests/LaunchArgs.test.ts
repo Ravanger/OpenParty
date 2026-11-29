@@ -57,15 +57,17 @@ describe("parseLaunchArgs", () => {
 
   it("builds the usage from the config's ranges", () => {
     expect(error(["--bots=8"])).toBe(
-      "Usage: launch [dev|host|prod] [--no-browser] [--bots[=1..7] | --demo[=2..7]] [--bot-skill=0..1]",
+      "Usage: launch [dev|host|prod] [--no-browser] [--online[=provider]] [--bots[=1..7] | --demo[=2..7]] [--bot-skill=0..1]",
     );
     expect(error(["--bots=0"], botsOnly)).toBe(
-      "Usage: launch [dev|host|prod] [--no-browser] [--bots[=1..7]] [--bot-skill=0..1]",
+      "Usage: launch [dev|host|prod] [--no-browser] [--online[=provider]] [--bots[=1..7]] [--bot-skill=0..1]",
     );
     expect(error(["x"], demoOnly)).toBe(
-      "Usage: launch [dev|host|prod] [--no-browser] [--demo[=2..7]] [--bot-skill=0..1]",
+      "Usage: launch [dev|host|prod] [--no-browser] [--online[=provider]] [--demo[=2..7]] [--bot-skill=0..1]",
     );
-    expect(error(["x"], plain)).toBe("Usage: launch [dev|host|prod] [--no-browser]");
+    expect(error(["x"], plain)).toBe(
+      "Usage: launch [dev|host|prod] [--no-browser] [--online[=provider]]",
+    );
   });
 
   it("refuses counts out of range or not integers", () => {
@@ -117,5 +119,62 @@ describe("parseLaunchArgs", () => {
   it("refuses --bot-skill without a bot table and on a game with no bots", () => {
     expect(error(["--bot-skill=0.5"])).toContain("Usage");
     expect(error(["--bot-skill=0.5"], plain)).toContain("Usage");
+  });
+});
+
+describe("--online", () => {
+  it("parses a bare --online and forces prod mode", () => {
+    expect(value(["--online"])).toEqual({ mode: "prod", openBrowser: true, online: true });
+    expect(value(["--online", "--no-browser"])).toEqual({
+      mode: "prod",
+      openBrowser: false,
+      online: true,
+    });
+  });
+
+  it("parses --online=<provider> with an explicit prod mode", () => {
+    expect(value(["prod", "--online=cloudflared"])).toEqual({
+      mode: "prod",
+      openBrowser: true,
+      online: "cloudflared",
+    });
+  });
+
+  it("refuses --online with dev or host modes", () => {
+    expect(error(["dev", "--online"])).toContain("--online");
+    expect(error(["host", "--online"])).toContain("--online");
+  });
+
+  it("refuses an unknown provider and lists the known ones", () => {
+    const refusal = error(["--online=ngrok"]);
+    expect(refusal).toContain("ngrok");
+    expect(refusal).toContain("cloudflared");
+  });
+
+  it("combines --online with --bots and --demo", () => {
+    expect(value(["--online", "--bots=2"])).toEqual({
+      mode: "prod",
+      openBrowser: true,
+      online: true,
+      bots: 2,
+    });
+    expect(value(["--online=cloudflared", "--demo=2"])).toMatchObject({
+      mode: "prod",
+      online: "cloudflared",
+      demo: 2,
+    });
+  });
+
+  it("is listed in the usage line", () => {
+    expect(error(["--verbose"])).toContain("[--online[=provider]]");
+  });
+});
+
+describe("--online with an injected provider", () => {
+  it("accepts the injected provider's name and the bare flag", () => {
+    const injected = { name: "custom", start: async () => ({ url: "https://x", stop() {} }) };
+    const config = { ...plain, publicUrlProvider: injected };
+    expect(value(["--online=custom"], config).online).toBe("custom");
+    expect(value(["--online"], config).online).toBe(true);
   });
 });

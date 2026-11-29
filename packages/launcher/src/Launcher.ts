@@ -7,7 +7,9 @@ import type { BaseGameState } from "@openparty/shared/schema";
 import type { LaunchArgs, LaunchMode } from "./LaunchArgs.js";
 import { type BrowserSpawner, lanUrls, openBrowser } from "./network.js";
 import { ProcessGroup } from "./ProcessGroup.js";
+import type { PublicUrlHandle } from "./PublicUrlProvider.js";
 import { DEFAULT_PORTS } from "./ports.js";
+import { DEFAULT_PROVIDER, resolvePublicUrlProvider } from "./providers/index.js";
 import type { LaunchBots, LaunchCommands, LaunchConfig, LaunchDemo, LaunchPorts } from "./types.js";
 
 const DEFAULT_READY_TIMEOUT_MS = 30_000;
@@ -30,7 +32,9 @@ export class Launcher<TState extends BaseGameState> {
   private readonly log: (line: string) => void;
   private readonly processes: ProcessGroup;
   private readonly probe = new ServerProbe();
+  private readonly onTunnelFailure: (message: string) => void;
   private table: { leave(): Promise<void> } | undefined;
+  private tunnel: PublicUrlHandle | undefined;
   private failure: string | undefined;
   private started = false;
 
@@ -55,6 +59,9 @@ export class Launcher<TState extends BaseGameState> {
       this.failure = message;
       if (this.started) onFailure(message);
     });
+    this.onTunnelFailure = (message) => {
+      if (this.started) onFailure(message);
+    };
   }
 
   /** Resolves once the game is being served; bots and the demo carry on in the background. */
@@ -87,37 +94,58 @@ export class Launcher<TState extends BaseGameState> {
     await this.startGameServer(mode, gamePort, singleOrigin);
     if (!singleOrigin) await this.startClientDev();
 
-    const url = `http://localhost:${clientPort}`;
-    this.log(`Ready (${mode}): ${url}`);
-    if (mode !== "dev") {
-      for (const lan of lanUrls(clientPort)) this.log(`Guests on this network: ${lan}`);
+    let tunnel: PublicUrlHandle | undefined;
+    if (args.online !== undefined) {
+      tunnel = await this.startTunnel(args.online, gamePort);
     }
-    this.log("Press Ctrl+C to stop");
+    const url = tunnel !== undefined ? tunnel.url : `http://localhost:${clientPort}`;
     this.started = true;
-    const connection = this.connection(
-      args.skill,
-      gamePort,
-      singleOrigin ? gamePort : this.ports.api,
-    );
-    if (demoRun) {
-      this.startDemo(demoRun.demo, demoRun.count, connection, url, args.openBrowser).catch(
-        (error: unknown) => this.log(`Demo stopped: ${this.messageOf(error)}`),
+    try {
+      this.log(`Ready (${mode}): ${url}`);
+      if (tunnel !== undefined) {
+        this.log(
+          "Online: guests need no account, but anyone with the link can reach the room — and the link changes every run.",
+        );
+      }
+      if (mode !== "dev") {
+        for (const lan of lanUrls(clientPort)) this.log(`Guests on this network: ${lan}`);
+      }
+      this.log("Press Ctrl+C to stop");
+      const connection = this.connection(
+        args.skill,
+        gamePort,
+        singleOrigin ? gamePort : this.ports.api,
       );
-    } else if (botsRun) {
-      this.startBots(botsRun.bots, botsRun.count, connection, url, args.openBrowser).catch(
-        (error: unknown) => this.log(`Bots stopped: ${this.messageOf(error)}`),
-      );
-    } else {
-      this.show(url, args.openBrowser);
+      if (demoRun) {
+        this.startDemo(demoRun.demo, demoRun.count, connection, url, args.openBrowser).catch(
+          (error: unknown) => this.log(`Demo stopped: ${this.messageOf(error)}`),
+        );
+      } else if (botsRun) {
+        this.startBots(botsRun.bots, botsRun.count, connection, url, args.openBrowser).catch(
+          (error: unknown) => this.log(`Bots stopped: ${this.messageOf(error)}`),
+        );
+      } else {
+        this.show(url, args.openBrowser);
+      }
+    } catch (error) {
+      if (this.tunnel !== undefined) {
+        await this.stopTunnel();
+      }
+      throw error;
     }
   }
 
-  /** Synchronously kills every spawned process, without waiting for it to leave; for handlers that may not await. */
+  /** Synchronously kills every spawned process, the tunnel included, without waiting for it to leave; for handlers that may not await. */
   killNow(): void {
     this.processes.stop();
+    if (this.tunnel !== undefined) {
+      const handle = this.tunnel;
+      this.tunnel = undefined;
+      void Promise.resolve(handle.stop()).catch(() => undefined);
+    }
   }
 
-  /** Leaves the bot or demo table (waiting at most a second), then stops every spawned process. */
+  /** Leaves the bot or demo table (waiting at most a second), then stops the tunnel and every spawned process. */
   async stop(): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const patience = new Promise<void>((done) => {
@@ -129,6 +157,29 @@ export class Launcher<TState extends BaseGameState> {
       clearTimeout(timer);
     }
     this.processes.stop();
+    await this.stopTunnel();
+  }
+
+  private async stopTunnel(): Promise<void> {
+    const handle = this.tunnel;
+    this.tunnel = undefined;
+    if (handle === undefined) return;
+    try {
+      await handle.stop();
+    } catch {
+      // The tunnel is dying anyway; the caller stops the rest regardless.
+    }
+  }
+
+  private async startTunnel(online: true | string, gamePort: number): Promise<PublicUrlHandle> {
+    this.log("Opening a public tunnel...");
+    const name = online === true ? DEFAULT_PROVIDER : online;
+    const provider = this.config.publicUrlProvider ?? resolvePublicUrlProvider(name);
+    provider.onFailure = this.onTunnelFailure;
+    const handle = await provider.start(gamePort);
+    this.tunnel = handle;
+    this.log(`Public URL: ${handle.url}`);
+    return handle;
   }
 
   private show(url: string, openBrowser: boolean): void {

@@ -1478,6 +1478,9 @@ preset's copy drifts — and `launch` forwards an optional `ports` (a partial of
 | `--bots[=N]` | open a room for you and seat N bots (1 to `bots.max`, default `bots.default` or 3) once you have entered your name |
 | `--demo[=N]` | a watch-only room that N bots plus a host bot play alone; the browser opens its TV view (`demo.min` to `demo.max`). Excludes `--bots` |
 | `--bot-skill=<0..1>` | how well the bots play, 0 easy to 1 hard (default 0.5); applies to the `--bots` or `--demo` table this launch opens and is refused without one |
+| `--online[=provider]` | build the client, serve it on one port and open a public URL through the given provider (bare `--online` uses the default, `cloudflared`); forces prod and is refused with dev/host; combines with `--bots`/`--demo` |
+
+`--online` is the internet-play flag. The provider is a `PublicUrlProvider` (`{ name, start(localPort) -> Promise<{ url, stop() }> }`, exported from `@openparty/launcher`); the default is the registry's `cloudflared` (a free, account-less Cloudflare Quick Tunnel: PATH first, otherwise a once-per-release download, SHA-256 digest verified against the release metadata, cached in `~/.cache/partygame/cloudflared/<version>/`, no secret stored). A game overrides the provider with `publicUrlProvider` on the launch config. See [HOSTING.md](../docs/HOSTING.md#playing-over-the-internet) for the limits and how to add a provider.
 
 The launcher refuses to start when a port is taken, stops everything on Ctrl+C or a closed terminal (SIGHUP), kills every spawned process if it crashes or the process exits, and exits 1 if a service dies. Its full config
 (`ports`, `commands`, `readyTimeoutMs`, `openBrowser`, `log`) and pieces (`Launcher`, `parseLaunchArgs`, `ProcessGroup`, `StaticSite`,

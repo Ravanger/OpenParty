@@ -59,7 +59,7 @@ on the same host name as the page, so no configuration is needed. In dev/host ma
 
 The room-code API binds to your own machine by default, so strangers cannot look up codes; for LAN play use `bun run launch <game> host`,
 which starts it on every interface and allows any origin (`HOST=0.0.0.0`, `ALLOWED_ORIGINS=*`). The game server (2567) is reachable from the LAN either way.
-For internet play, the online defaults are: `roomCodeLength: 6`, `minTextFilterLevel: "moderate"`, `trustProxy: true` and `ALLOWED_ORIGINS` set to your public origin only (never `*`) — passed as options to the game server and the API — with a TLS-terminating proxy in front. What the framework does and does not protect is listed in the [threat model](security/threat-model.md); the launcher's `--online` flag (#317) wires exactly these.
+For internet play, the online defaults are: `roomCodeLength: 6`, `minTextFilterLevel: "moderate"`, `trustProxy: true` and `ALLOWED_ORIGINS` set to your public origin only (never `*`) — passed as options to the game server and the API — with a TLS-terminating proxy in front. What the framework does and does not protect is listed in the [threat model](security/threat-model.md); see [Playing Over the Internet](#playing-over-the-internet).
 
 ### Finding your LAN IP
 
@@ -75,6 +75,29 @@ ipconfig getifaddr en0
 # Linux
 hostname -I
 ```
+
+## Playing Over the Internet
+
+```bash
+bun run launch <game> --online
+```
+
+`--online` builds the client, serves it on the production port (3000, single-origin) and opens a public URL through a free Cloudflare Quick Tunnel run by `cloudflared`. The printed and opened links, the TV view and the QR code in the waiting room all ride the public URL; the LAN addresses stay listed below them. Guests need no account and no install — they open the printed link on any browser.
+
+### How the default provider works
+
+- `cloudflared` from `PATH` is used as-is. Otherwise the host is asked once whether to download it (a y/N prompt; a non-interactive run refuses and prints the manual-install hint). Download happens once per release; no account, no token and no secret is stored anywhere.
+- The release metadata (`https://api.github.com/repos/cloudflare/cloudflared/releases/latest`) picks the asset for the platform and CPU (Linux amd64/arm64, macOS amd64/arm64, Windows amd64 — Windows ARM has no asset and is refused). The asset's SHA-256 digest from the release metadata is verified before the file is marked executable or run; a mismatch aborts the launch and deletes the file.
+- The binary is cached in `~/.cache/partygame/cloudflared/<version>/`; a Linux/Windows binary is used directly, a macOS `.tgz` is verified, then only the `cloudflared` entry is extracted with `tar` (nothing else is marked executable).
+- The tunnel process is supervised like the other services: stopping the launcher (Ctrl+C) or any service dying stops it, and an unexpected exit reports through the launcher's failure path.
+
+### Quick-tunnel limits
+
+A Cloudflare Quick Tunnel is free and account-less, but the address changes every run, anyone with the link can reach the room, and the tunnel carries only the single port that `single-origin` mode serves (the game port). A direct, internet-facing exposure is only as strong as the online defaults above; see [threat-model](security/threat-model.md) for what is and is not protected.
+
+### How to add a provider
+
+A `PublicUrlProvider` is `{ name, start(localPort) -> Promise<{ url, stop() }> }`. The launcher's provider registry (`packages/launcher/src/providers/index.ts`) maps names to constructors; add one and pass it through the launch config — a game can override the provider entirely with `publicUrlProvider`.
 
 ## Playtesting alone
 

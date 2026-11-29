@@ -6,6 +6,8 @@ export interface ProcessGroupOptions {
   platform?: NodeJS.Platform;
   runTaskkill?: (pid: number) => void;
   killGroup?: (pid: number) => void;
+  /** Decides how children are spawned; `child_process.spawn` when omitted. */
+  spawnFn?: typeof spawn;
 }
 
 /** The rejection of {@link ProcessGroup.run}. */
@@ -14,12 +16,19 @@ export interface CommandError extends Error {
   exitCode?: number | undefined;
 }
 
+/** What a started child needs from the parent: a way to observe its output and a way to kill it. */
+export interface StartedChildOptions {
+  /** `"pipe"` when the caller reads the child's stdout, `"inherit"` otherwise; default `"inherit"`. */
+  stdio?: "inherit" | "pipe";
+}
+
 /** Child processes of one launch: services that must stay up, commands that must finish, and one way to stop them all. */
 export class ProcessGroup {
   private readonly children = new Set<ChildProcess>();
   private readonly platform: NodeJS.Platform;
   private readonly runTaskkill: (pid: number) => void;
   private readonly killGroup: (pid: number) => void;
+  private readonly spawnFn: typeof spawn;
   private stopping = false;
 
   /** `onFailure` hears about a service that dies or cannot start while the group is not stopping. */
@@ -30,11 +39,18 @@ export class ProcessGroup {
     this.platform = options.platform ?? process.platform;
     this.runTaskkill = options.runTaskkill ?? taskkill;
     this.killGroup = options.killGroup ?? killProcessGroup;
+    this.spawnFn = options.spawnFn ?? spawn;
   }
 
-  /** Spawns a long-running child that is killed on `stop`; an unexpected exit is reported through the failure callback. */
-  start(label: string, command: string[], cwd: string, env: Record<string, string> = {}): void {
-    const child = this.spawnChild(label, command, cwd, env);
+  /** Spawns a long-running child that is killed on `stop`; an unexpected exit is reported through the failure callback. Returns the child so the caller can observe its output. */
+  start(
+    label: string,
+    command: string[],
+    cwd: string,
+    env: Record<string, string> = {},
+    options: StartedChildOptions = {},
+  ): ChildProcess {
+    const child = this.spawnChild(label, command, cwd, env, options.stdio ?? "inherit");
     child.on("error", (error) => this.onFailure(`${label} failed to start: ${error.message}`));
     child.on("exit", (code, signal) => {
       this.children.delete(child);
@@ -42,6 +58,7 @@ export class ProcessGroup {
         this.onFailure(`${label} exited unexpectedly (${exitReason(code, signal)})`);
       }
     });
+    return child;
   }
 
   /** Runs a command; resolves when it exits with 0, otherwise rejects with a {@link CommandError} carrying the child's exit code. `env` is merged over the parent environment. */
@@ -52,7 +69,7 @@ export class ProcessGroup {
     env: Record<string, string> = {},
   ): Promise<void> {
     return new Promise((done, reject) => {
-      const child = this.spawnChild(label, command, cwd, env);
+      const child = this.spawnChild(label, command, cwd, env, "inherit");
       child.on("error", (error) => {
         const failure: CommandError = new Error(`${label} failed to start: ${error.message}`);
         reject(failure);
@@ -79,12 +96,13 @@ export class ProcessGroup {
     command: string[],
     cwd: string,
     env: Record<string, string>,
+    stdio: "inherit" | "pipe",
   ): ChildProcess {
     const [file, ...args] = command;
     if (!file) throw new Error(`${label} has no command`);
-    const child = spawn(file, args, {
+    const child = this.spawnFn(file, args, {
       cwd,
-      stdio: "inherit",
+      stdio: stdio === "pipe" ? ["ignore", "pipe", "inherit"] : "inherit",
       env: { ...process.env, ...env },
       detached: this.platform !== "win32",
     });

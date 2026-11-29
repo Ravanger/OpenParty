@@ -1,5 +1,6 @@
 import type { BotConnection, BotKit, DemoTable } from "@openparty/bots";
 import type { BaseGameState } from "@openparty/shared/schema";
+import type { PublicUrlProvider } from "./PublicUrlProvider.js";
 
 /** The TCP ports the launcher's services listen on. */
 export interface LaunchPorts {
@@ -56,4 +57,6 @@ export interface LaunchConfig<TState extends BaseGameState> {
   openBrowser?: (url: string) => void;
   /** Default: `console.log` with a `[Launch] ` prefix. */
   log?: (line: string) => void;
+  /** Overrides the public-URL provider used by `--online`; defaults to the registry's provider for the flag's name. */
+  publicUrlProvider?: PublicUrlProvider;
 }

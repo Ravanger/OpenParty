@@ -4,7 +4,7 @@ Unified launcher: game server, code-resolution API, browser client (dev/prod), o
 
 | Import | What |
 |---|---|
-| `@openparty/launcher` | `runLauncher(config, argv)`; `Launcher`, `ProcessGroup`, `StaticSite`, `parseLaunchArgs`, `lanUrls`, `openBrowser`; `DEFAULT_PORTS` (the default game/API/client ports) and `defaultCommands(ports)` (the child-process commands the launcher runs by default); types `LaunchConfig`, `LaunchMode`, `LaunchArgs` (the parsed `launch` command line), `LaunchBots`, `LaunchDemo`, `LaunchPorts`, `LaunchCommands`, `CommandError` (the rejection of `ProcessGroup.run`, carrying the child's exit code) |
+| `@openparty/launcher` | `runLauncher(config, argv)`; `Launcher`, `ProcessGroup`, `StaticSite`, `parseLaunchArgs`, `lanUrls`, `openBrowser`; `DEFAULT_PORTS` (the default game/API/client ports) and `defaultCommands(ports)` (the child-process commands the launcher runs by default); types `LaunchConfig`, `LaunchMode`, `LaunchArgs` (the parsed `launch` command line), `LaunchBots`, `LaunchDemo`, `LaunchPorts`, `LaunchCommands`, `CommandError` (the rejection of `ProcessGroup.run`, carrying the child's exit code), `PublicUrlProvider` and `PublicUrlHandle` (a public URL the launcher hands out for one local port); `DEFAULT_PROVIDER` (the provider a bare `--online` uses), `resolvePublicUrlProvider(name)` (throws a readable error for an unknown name) and `knownPublicUrlProviders()` (the names the registry carries) |
 
 ## Launch a game
 
@@ -33,10 +33,17 @@ await runLauncher(
 | `--bots[=N]` | open a room for you and seat N bots once you have entered your name |
 | `--demo[=N]` | a watch-only room that N bots plus a host bot play alone; the browser opens its TV view. Excludes `--bots` |
 | `--bot-skill=<0..1>` | how well the bots play, 0 easy to 1 hard (default 0.5); applies to the `--bots` or `--demo` table this launch opens and is refused without one |
+| `--online[=provider]` | build the client, serve it on one port and open a public URL through the given public-URL provider (default: the registry's `cloudflared`); forces `prod` mode and cannot be combined with `dev` or `host`; combines with `--bots`/`--demo` |
 
 In prod mode no separate API port is bound: the game server serves `dist/` on the production port (`spawn env` `PORT=<production>` and `STATIC_DIR=<gameDir>/dist`), so `API_PORT` is ignored and the bot table points `apiPort` at the same port as `endpoint`. In dev and host modes the game server runs with `PORT` and `API_PORT` and the separate API port stays as documented in [HOSTING.md](../../docs/HOSTING.md).
 
 The launcher refuses to start when a port is taken, stops everything on Ctrl+C or a closed terminal (SIGHUP), kills every spawned process if it crashes or the process exits, and exits 1 if a service dies.
+
+## Online (public URL)
+
+`--online` is the internet-play flag: it is exactly `prod` plus a public URL. The provider is chosen with `--online=<name>` (bare `--online` uses the default); the launcher resolves the name from its provider registry, the demo and bot join links and the opened browser tab all use the public URL, LAN addresses stay listed below it, and the printed notice reminds the host that guests need no account but anyone with the link can reach the room. Add a `publicUrlProvider` to the config to override the provider — an object with a `name` and `start(localPort) -> Promise<{ url, stop() }>`. `Stop` is called on `Launcher.stop` and on failure paths.
+
+The default provider is Cloudflare Quick Tunnel through `cloudflared`: a free, account-less tunnel. It uses `cloudflared` from `PATH` when present; otherwise it asks the host once (a y/N question) and downloads the asset matching the platform and CPU (Linux amd64/arm64, macOS amd64/arm64, Windows amd64 — Windows ARM is refused), verifies the asset's SHA-256 digest from the release metadata before marking it executable or running it, and caches it in `~/.cache/partygame/cloudflared/<version>/`. The macOS `.tgz` is verified the same way, then only the `cloudflared` entry is extracted with `tar`. A mismatch aborts the launch and deletes the file; the tunnel is supervised like every other service (`Launcher.stop` / `killNow` together with the `onFailure` path of `ProcessGroup`); a provider that fails to start leaves nothing running. No secret or token is needed or stored. See [HOSTING.md](../../docs/HOSTING.md#playing-over-the-internet) for the limits and how to add a provider.
 
 ## Enable `--bots`
 
@@ -78,7 +85,7 @@ await runLauncher(
 
 ## Tune the config
 
-`LaunchBots` (`bots`) is how a game seats bots beside a human; `LaunchDemo` (`demo`) is how it opens a watch-only all-bot room. The rest is all optional: `ports` (a partial of `DEFAULT_PORTS`, the TCP ports the services listen on: `game` 2567, `api` 3001, `clientDev` 5173, `production` 3000), `commands` (a partial of `defaultCommands(ports)`: `server`, `dev`, `build`; each a command array — the default `dev` runs Vite with `--strictPort --port <clientDev>`, so the launcher's port wins over the game's Vite config), `readyTimeoutMs` (30000), `openBrowser(url)` and `log(line)`.
+`LaunchBots` (`bots`) is how a game seats bots beside a human; `LaunchDemo` (`demo`) is how it opens a watch-only all-bot room. The rest is all optional: `ports` (a partial of `DEFAULT_PORTS`, the TCP ports the services listen on: `game` 2567, `api` 3001, `clientDev` 5173, `production` 3000), `commands` (a partial of `defaultCommands(ports)`: `server`, `dev`, `build`; each a command array — the default `dev` runs Vite with `--strictPort --port <clientDev>`, so the launcher's port wins over the game's Vite config), `readyTimeoutMs` (30000), `openBrowser(url)`, `log(line)` and `publicUrlProvider` (the provider `--online` uses; the default registry when omitted).
 
 ```ts
 { name: "FirstToPress", gameDir, ports: { clientDev: 5200 }, commands: { build: ["bun", "run", "build"] } }

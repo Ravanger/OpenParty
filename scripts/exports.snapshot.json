@@ -683,6 +683,7 @@
           "BrowserSpawner": {},
           "CommandError": {},
           "DEFAULT_PORTS": {},
+          "DEFAULT_PROVIDER": {},
           "LaunchArgs": {},
           "LaunchBots": {},
           "LaunchCommands": {},
@@ -692,11 +693,15 @@
           "LaunchPorts": {},
           "Launcher": {},
           "ProcessGroup": {},
+          "PublicUrlHandle": {},
+          "PublicUrlProvider": {},
           "StaticSite": {},
           "defaultCommands": {},
+          "knownPublicUrlProviders": {},
           "lanUrls": {},
           "openBrowser": {},
           "parseLaunchArgs": {},
+          "resolvePublicUrlProvider": {},
           "runLauncher": {}
         }
       }
