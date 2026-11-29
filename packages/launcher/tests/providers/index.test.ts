@@ -7,7 +7,7 @@ import {
 
 describe("provider registry", () => {
   it("lists the built-in providers", () => {
-    expect(knownPublicUrlProviders()).toEqual(["cloudflared"]);
+    expect(knownPublicUrlProviders()).toEqual(["cloudflared", "localhost-run", "tailscale-funnel"]);
     expect(DEFAULT_PROVIDER).toBe("cloudflared");
   });
 
@@ -16,9 +16,16 @@ describe("provider registry", () => {
     expect(provider.name).toBe("cloudflared");
   });
 
+  it("resolves the new providers by name", () => {
+    const localhostRun = resolvePublicUrlProvider("localhost-run");
+    expect(localhostRun.name).toBe("localhost-run");
+    const tailscaleFunnel = resolvePublicUrlProvider("tailscale-funnel");
+    expect(tailscaleFunnel.name).toBe("tailscale-funnel");
+  });
+
   it("throws a readable error listing the known names for an unknown one", () => {
     expect(() => resolvePublicUrlProvider("no-such-provider")).toThrow(
-      /Unknown provider "no-such-provider".*cloudflared/s,
+      /Unknown provider "no-such-provider".*cloudflared.*localhost-run.*tailscale-funnel/s,
     );
   });
 });

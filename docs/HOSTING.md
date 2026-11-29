@@ -82,7 +82,17 @@ hostname -I
 bun run launch <game> --online
 ```
 
-`--online` builds the client, serves it on the production port (3000, single-origin) and opens a public URL through a free Cloudflare Quick Tunnel run by `cloudflared`. The printed and opened links, the TV view and the QR code in the waiting room all ride the public URL; the LAN addresses stay listed below them. Guests need no account and no install — they open the printed link on any browser.
+`--online` builds the client, serves it on the production port (3000, single-origin) and opens a public URL. The printed and opened links, the TV view and the QR code in the waiting room all ride the public URL; the LAN addresses stay listed below them. Guests need no account and no install — they open the printed link on any browser.
+
+The provider is chosen with `--online=<name>` (bare `--online` uses the default):
+
+| Provider | `--online=` | Needs | Limits (checked 2026-11-29) |
+|---|---|---|---|
+| Cloudflare Quick Tunnel (default) | `cloudflared` | `cloudflared` on `PATH`, or a once-per-release download | Free, account-less; address changes every run; anyone with the link can reach the room |
+| localhost.run | `localhost-run` | the `ssh` client on `PATH` | Free, account-less SSH tunnel; free domains change after a few hours; WebSockets verified over a live tunnel (2026-11-29); no documented usage limits |
+| Tailscale Funnel | `tailscale-funnel` | `tailscale` on `PATH` and an already-logged-in node on a tailnet | Free with an account; stable `*.ts.net` name; ports 443/8443/10000; beta; non-configurable bandwidth limits; heavy for a casual host |
+
+No provider writes a token or secret to disk or logs: none of them needs one (the default and `localhost-run` need nothing at all beyond the binary; `tailscale-funnel` rides the tailnet membership of the machine running `tailscale`). See each provider below for the details.
 
 ### How the default provider works
 
@@ -91,6 +101,18 @@ bun run launch <game> --online
 - The binary is cached in `~/.cache/partygame/cloudflared/<version>/`; a Linux/Windows binary is used directly, a macOS `.tgz` is verified, then only the `cloudflared` entry is extracted with `tar` (nothing else is marked executable).
 - The tunnel process is supervised like the other services: stopping the launcher (Ctrl+C) or any service dying stops it. An unexpected exit is **not** fatal — the launcher restarts the tunnel (see below).
 
+### localhost.run
+
+`--online=localhost-run` tunnels the game port over SSH (`ssh -R 80:127.0.0.1:<port> nokey@localhost.run`) — no account, no token, nothing to download beyond the `ssh` client that ships with macOS, Linux and Windows. The public URL is the free `*.lhr.life` address the tunnel reports; the host key is verified against the local known-hosts file (new keys are learned on first use with `StrictHostKeyChecking=accept-new`), the connection is kept alive and the tunnel process is supervised like the other providers (exits reported through `onEnded`, restarts by the launcher).
+
+Limits (checked 2026-11-29): free domains change after a few hours (a stable name needs a paid custom domain or an account with an SSH key); usage limits are not documented on the docs page; WebSockets were verified over a live tunnel on 2026-11-29. Known trade-off: the guest-visible URL does not survive the host's laptop being closed, so rooms rejoin through the new link.
+
+### Tailscale Funnel
+
+`--online=tailscale-funnel` exposes the game port through a Tailscale Funnel — a stable `*.ts.net` name on the host's tailnet. The command is `tailscale funnel --yes --https=443 127.0.0.1:<port>` (only `443`, `8443` and `10000` are allowed, so the provider fixes 443), supervised exactly like the other providers (exits reported through `onEnded`, restarts by the launcher).
+
+Limits (checked 2026-11-29): free with an account — the machine must already be logged into a tailnet (`tailscale up`) with the `funnel` node attribute (the CLI adds it to the tailnet policy file on enable); beta and only ports 443/8443/10000; DNS names in the tailnet's own domain (`*.ts.net`) only; non-configurable bandwidth limits; requires the open source variants on macOS. No guest interstitial — anyone with the link can reach the room, same as the other providers. The funnel is tied to the foreground `tailscale funnel` process the launcher spawns, so closing the launcher (or the machine) ends it — a restart gives the same stable name back, unlike the address-changing tunnels.
+
 ### When the link changes
 
 A Cloudflare Quick Tunnel reboots once in a while, and a dead tunnel gives a new public URL on restart. The launcher restarts a dying tunnel automatically — at most 3 attempts per death, with a backoff that grows per attempt (the `tunnelRetryDelayMs` launch config, a base of 1000 ms times the attempt number). Each successful restart logs `Link changed: <url>` (and `Public URL: <url>`) and re-prints the join link the same way the initial launch did — the opened browser tab, the bot/demo join links and the QR code in the waiting room all point at the new URL. If every attempt fails, the launcher logs `Tunnel is down ...` and keeps running: the game server and open rooms survive a tunnel restart, because they are local processes.
@@ -98,13 +120,13 @@ A Cloudflare Quick Tunnel reboots once in a while, and a dead tunnel gives a new
 Restarting gives a **new origin**, which means:
 
 - Guests must open the new link; anything they had bookmarked, in a QR code or on screen pointing at the old URL is dead.
-- A changed origin does **not** carry a guest's old seat: browser storage and cookies are per origin, so a guest who rejoins through the new link gets a fresh seat check — they re-enter their name. The seat is not carried across a tunnel restart (that needs a stable, account-based public URL, see #318).
+- A changed origin does **not** carry a guest's old seat: browser storage and cookies are per origin, so a guest who rejoins through the new link gets a fresh seat check — they re-enter their name. A stable, account-based public URL (`--online=tailscale-funnel`, a stable `*.ts.net` name) avoids the restart case; the launcher still reports a changed origin on each tunnel restart.
 
 The waiting room shows an **Online** badge when the page is served from a public origin (anything not loopback, private-range or `.local`) and a **LAN** badge otherwise, with a **Copy link** button next to the share link; the copy-code button is unchanged.
 
 ### Quick-tunnel limits
 
-A Cloudflare Quick Tunnel is free and account-less, but the address changes every run, anyone with the link can reach the room, and the tunnel carries only the single port that `single-origin` mode serves (the game port). A direct, internet-facing exposure is only as strong as the online defaults above; see [threat-model](security/threat-model.md) for what is and is not protected.
+A Cloudflare Quick Tunnel is free and account-less, but the address changes every run, anyone with the link can reach the room, and the tunnel carries only the single port that `single-origin` mode serves (the game port). The same holds for `localhost-run` — the free domain changes after a few hours, no limits are documented and the URL changes with every run; Tailscale Funnel is the stable-URL option within a tailnet. A direct, internet-facing exposure is only as strong as the online defaults above; see [threat-model](security/threat-model.md) for what is and is not protected.
 
 ### How to add a provider
 
