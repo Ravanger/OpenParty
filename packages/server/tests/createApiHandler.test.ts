@@ -131,6 +131,55 @@ describe("createApiHandler", () => {
     });
   });
 
+  describe("/healthz", () => {
+    const health = (method = "GET", origin?: string) =>
+      handle(
+        new Request("http://x/healthz", { method, headers: origin ? { Origin: origin } : {} }),
+      );
+
+    it("answers 200 with a fixed body, carrying no secrets", async () => {
+      const res = health();
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe("application/json");
+      expect(await res.json()).toEqual({ status: "ok" });
+    });
+
+    it("is answered without CORS headers, even for an Origin", () => {
+      const res = health("GET", "http://localhost:5173");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+      expect(res.headers.get("Vary")).toBeNull();
+    });
+
+    it("is never throttled, even after the bucket is exhausted", async () => {
+      const limiter = new RateLimiter({ clock: () => 0 });
+      const throttled = createApiHandler(codes, { limiter });
+      for (let i = 0; i < 11; ++i) {
+        throttled(new Request("http://x/api/resolve-code?code=ABCD"), {
+          remoteAddress: "10.0.0.1",
+        });
+      }
+      const refused = throttled(new Request("http://x/api/resolve-code?code=ABCD"), {
+        remoteAddress: "10.0.0.1",
+      });
+      expect(refused.status).toBe(429);
+      const res = throttled(new Request("http://x/healthz"), { remoteAddress: "10.0.0.1" });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ status: "ok" });
+    });
+
+    it("405s a non-GET method", async () => {
+      const res = health("POST");
+      expect(res.status).toBe(405);
+      expect(await res.json()).toEqual({ error: "Method not allowed" });
+    });
+
+    it("answers with or without a query string", () => {
+      const res = handle(new Request("http://x/healthz?probe=1"));
+      expect(res.status).toBe(200);
+    });
+  });
+
   describe("resolve-code throttle", () => {
     const ask = (
       handler: ReturnType<typeof createApiHandler>,

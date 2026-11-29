@@ -49,6 +49,12 @@ describe("single-origin mode", () => {
     expect(await response.json()).toHaveProperty("error");
   });
 
+  it("answers /healthz on the game port, outside the static tree", async () => {
+    const response = await fetch(`${httpBase()}/healthz`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok" });
+  });
+
   it("serves the built client on the game port", async () => {
     const response = await fetch(`${httpBase()}/`);
     expect(response.status).toBe(200);

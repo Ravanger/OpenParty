@@ -68,7 +68,8 @@ export async function serveStaticFile(
 
 /**
  * Registers the code API and the static files of `root` on the transport's express app: every request
- * under `/api/` goes to `apiHandler`, everything else is served from `root` (a built client's `dist`).
+ * under `/api/` — or the `/healthz` probe — goes to `apiHandler`, everything else is served from `root`
+ * (a built client's `dist`).
  * Matchmake routes are answered before this app runs, and the catch-all `use` keeps the router's
  * default root route from claiming `/`, so the static handler serves `index.html` at the root.
  */
@@ -78,7 +79,8 @@ export function mountStaticAndApi(
   root: string,
 ): void {
   app.use(async (req: ExpressRequest, res: ExpressResponse) => {
-    if (req.url === "/api" || req.url.startsWith("/api/")) {
+    const pathname = new URL(req.url, "http://localhost").pathname;
+    if (pathname === "/healthz" || pathname === "/api" || pathname.startsWith("/api/")) {
       const request = toFetchRequest(req);
       if (request === undefined) {
         res.writeHead(405, { "Content-Type": "application/json" });

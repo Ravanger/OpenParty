@@ -94,7 +94,7 @@ export interface ApiHandlerOptions {
   trustProxy?: boolean;
 }
 
-/** `GET /api/resolve-code?code=ABCD` -> `{ roomId }`. Everything else is 404/405; CORS headers go out only for allowed origins, and `Vary: Origin` goes out in allow-list mode. */
+/** `GET /api/resolve-code?code=ABCD` -> `{ roomId }`. Everything else is 404/405; CORS headers go out only for allowed origins, and `Vary: Origin` goes out in allow-list mode. `GET /healthz` -> `200 { "status": "ok" }`, answered before any CORS or throttle check: platform probes carry no Origin and must never be rate-limited. */
 export function createApiHandler(
   roomCodeService: Pick<RoomCodeService, "resolve">,
   options: ApiHandlerOptions = {},
@@ -104,6 +104,13 @@ export function createApiHandler(
   const bucket = options.resolveCode ?? DEFAULT_RESOLVE_CODE_BUCKET;
   const trustProxy = options.trustProxy === true;
   return (req, info) => {
+    const url = new URL(req.url);
+    if (url.pathname === "/healthz") {
+      // A health probe is not a resolve-code lookup: it answers before the throttle and the CORS
+      // allow-list, with no allow headers and no secrets in the body — just that the server answers.
+      if (req.method !== "GET") return json(405, { error: "Method not allowed" }, {});
+      return json(200, { status: "ok" }, {});
+    }
     const corsHeaders = corsHeadersFor(req.headers.get("origin"), allowedOrigins);
     // Preflights are not resolve-code lookups: they answer before spending the caller's budget.
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
@@ -123,7 +130,6 @@ export function createApiHandler(
         );
       }
     }
-    const url = new URL(req.url);
     if (url.pathname !== "/api/resolve-code") return json(404, { error: "Not found" }, corsHeaders);
     if (req.method !== "GET") return json(405, { error: "Method not allowed" }, corsHeaders);
     const code = RoomCodeSchema.safeParse(url.searchParams.get("code"));

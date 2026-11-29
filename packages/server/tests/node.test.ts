@@ -79,6 +79,14 @@ describe("serveApi", () => {
     await expect(serveApi(new RoomCodeService(), { port, host: "127.0.0.1" })).rejects.toThrow();
   });
 
+  it("answers /healthz with 200 and no secrets", async () => {
+    const port = await freePort();
+    servers.push(await serveApi(new RoomCodeService(), { port, host: "127.0.0.1" }));
+    const response = await fetch(`http://127.0.0.1:${port}/healthz`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok" });
+  });
+
   it("binds loopback when no host is given", async () => {
     const port = await freePort();
     servers.push(await serveApi(new RoomCodeService(), { port }));

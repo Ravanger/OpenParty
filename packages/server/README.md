@@ -41,6 +41,8 @@ A host can pause the room (`PAUSE_GAME`) and resume it (`RESUME_GAME`) — any p
 
 ## Host without Bun
 
+The code API also answers `GET /healthz` with `200` and `{ "status": "ok" }` — no CORS headers, no `Vary: Origin`, no throttle spend, no room or build details — before the CORS allow-list, the preflight and the throttle, so a platform probe (which carries no `Origin` and must never be rate-limited) sees the same answer on both entries and in single-origin mode (where the static mount forwards it). A non-GET method gets 405. Point the platform's health check at `/healthz`.
+
 `createGameServer` returns the Colyseus `Server` (omit `transport` to use the bundled WebSocket one). `greet` (default `true`) prints the Colyseus banner and `gracefullyShutdown` (default `true`) registers its `SIGINT`/`SIGTERM` handlers; `bootTestServer` turns both off. `startNodeServer` runs it plus the code API in this process.
 
 ```ts

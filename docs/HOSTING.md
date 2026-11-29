@@ -110,6 +110,88 @@ A Cloudflare Quick Tunnel is free and account-less, but the address changes ever
 
 A `PublicUrlProvider` is `{ name, start(localPort) -> Promise<{ url, stop() }> }`. The provider may also carry an optional `onEnded?: (message) => void`, called when its tunnel process ends after it started — that is the launcher's restart path, so a provider that knows its tunnel dies should report it there. The launcher's provider registry (`packages/launcher/src/providers/index.ts`) maps names to constructors; add one and pass it through the launch config — a game can override the provider entirely with `publicUrlProvider`.
 
+## Deploying to a free cloud tier
+
+A host who wants a link that outlives their laptop can deploy one game as a single container to a free cloud tier and put its client on a free static host. The image is `deploy/Dockerfile`: one build arg (`GAME`, the folder under `games/` the image builds and serves, default `wit-clash`), the Bun server in single-origin mode — the built client, `GET /api/resolve-code`, `GET /healthz` and the game WebSocket on one port. It builds the client with `VITE_SAME_ORIGIN=1`, so at run time the browser derives both endpoints from `window.location.origin`.
+
+```bash
+docker build -f deploy/Dockerfile --build-arg GAME=wit-clash -t openparty-game .
+docker run --rm -p 3000:3000 -e ALLOWED_ORIGINS=https://<your-public-origin> openparty-game
+```
+
+The container runs the Bun server (`games/<game>/server.ts`) with:
+
+| Variable | Default in the image | Set where |
+|---|---|---|
+| `PORT` | `3000` (the Dockerfile default; a platform that injects `PORT` at runtime overrides it) | the platform |
+| `HOST` | `0.0.0.0` (baked) | the platform |
+| `ALLOWED_ORIGINS` | **not baked** — leave unset keeps the loopback default, which blocks the browser from reading the code API from a public origin | runtime env var, e.g. `https://<your-public-origin>` |
+| `TRUST_PROXY` | `true` (baked — every request passes the platform's TLS proxy) | the platform |
+| `STATIC_DIR` | `dist` (baked) | the platform |
+
+`TRUST_PROXY=true` is only safe behind the platform's proxy (which records the client's address in `X-Forwarded-For`); it keys the per-address connect throttle, the code API's throttle and the room cap on the last hop of that header. The health check is `GET /healthz` on the game port (plain `PORT`, no path prefix): 200 with `{ "status": "ok" }`, answered before the CORS allow-list, the preflight and the throttle, carrying no secrets — point the platform's health check at it and leave the rest of the mount as is.
+
+**Rooms live in memory.** `RoomCodeService` and `GameRoom` hold everything in the process and there is no persistence: a sleep, a restart or a redeploy loses every room, and a guest rejoins as a fresh seat. Players reconnect only while the process stays up. Free tiers are for parties, not public services.
+
+### Render free web service (simplest)
+
+The easiest free host: no card, managed TLS certificates, single instance, WebSockets supported on web services.
+
+1. Push the repository to GitHub.
+2. Render dashboard → *New* → *Web Service* → connect the repository.
+3. Settings: **Runtime** = *Docker*; **Dockerfile path** = `deploy/Dockerfile`; **Build Command** — leave empty (the Dockerfile is self-contained); **Docker build args** — `GAME=wit-clash`.
+4. **Environment variables**: `ALLOWED_ORIGINS=https://<your-public-origin>` (Render injects `PORT` itself, so leave `PORT` unset; `HOST`, `STATIC_DIR` and `TRUST_PROXY` are baked into the image).
+5. **Health check path** = `/healthz`.
+6. Deploy. Render gives you a public `https://<service>.onrender.com` URL.
+
+Limits (checked 2026-11-29, [Render docs](https://render.com/docs/free)): a Free web service **spins down after 15 minutes without inbound traffic** (HTTP requests or WebSocket messages) and takes about a minute to wake; spun-down services consume no instance hours. Each workspace gets **750 free instance hours per calendar month**, reset monthly (web services only). Filesystem is **ephemeral** — anything written at runtime is lost on redeploy, restart or spin-down. Single instance — no scaling beyond one; no persistent disks, no edge caching. A live party keeps the service awake (WebSocket messages count); an idle one does not. If you run the party with nobody in the room, the service sleeps anyway.
+
+### Oracle Cloud Always Free VM (most robust)
+
+The most reliable option: a plain VM means no scale-to-zero. The catch is setup — it needs a card for verification (unverified) and a manual Oracle Cloud Console walkthrough, and the Always Free compute is a small fixed set (home region): up to 2 `VM.Standard.E2.1.Micro` instances or 1,500 OCPU hours per month (≈2 OCPUs + 12 GB memory, Ampere A1), with error-on-capacity reported when the shape is unavailable. It is the right choice when a party outlives a laptop but not for a one-off evening.
+
+1. Create a free Oracle Cloud account (card verification; the verification requirement is unverified — re-check Oracle's docs).
+2. Create an Always Free VM in your home region (2 Micro or Ampere A1 as available; not in every region — capacity errors are common).
+3. Install Bun on the VM, clone the repository, then `bun install --frozen-lockfile && bunx turbo run build --filter=@openparty/wit-clash^... && cd games/wit-clash && VITE_SAME_ORIGIN=1 bun run build`.
+4. Run `PATH=… bun server.ts` (or via a process manager such as systemd) with `PORT=<port>`, `HOST=0.0.0.0`, `ALLOWED_ORIGINS=https://<your-domain>`, `TRUST_PROXY=true` (behind a TLS-terminating proxy — e.g. a Caddy/nginx front or an Oracle load balancer) and `STATIC_DIR=dist`.
+5. Point a domain (or the VM's public IP) at the service and put a TLS-terminating proxy in front; `TRUST_PROXY=true` keys the throttles and the room cap on the real client address.
+
+The guide does not deploy automatically: the VM is yours to keep alive (a plain VM can be kept up by anything that pings it; an idle instance risks being reclaimed — that behavior is reported but unverified, re-check Oracle's docs).
+
+### GitHub Pages static client (client-only alternative)
+
+If you would rather not serve the client from the container, build it separately and host it on GitHub Pages — the server still holds the rooms in memory, so the client alone on Pages is only useful for a host who runs the server somewhere persistent (the Render or Oracle paths above).
+
+1. In `games/<game>`, build the client with the server's public endpoints at build time:
+   `VITE_SERVER_ENDPOINT=wss://<your-server-origin> VITE_API_BASE=https://<your-server-origin> bun run build` (the endpoint is the full WebSocket URL; the API base is the bare origin — see [Behind HTTPS and a reverse proxy](#behind-https-and-a-reverse-proxy) for the exact prefix rules this client uses).
+2. Publish the `dist/` folder (GitHub Pages: branch or Actions workflow).
+
+Limits (checked 2026-11-29, [GitHub docs](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)): recommended source limit 1 GB, published site no larger than 1 GB, soft bandwidth 100 GB/month, soft 10 builds/hour, not for commercial or SaaS use, no WebSocket — Pages serves the static client only, and an HTTPS page derived over a public origin still needs the server to answer `/api/resolve-code` and the WebSocket on that origin.
+
+### Limits table and warnings
+
+| Provider | $0 | WebSocket | Idle behaviour | Notes | Source (checked 2026-11-29) |
+|---|---|---|---|---|---|
+| Render free web service | yes | yes (web services) | sleeps after 15 min idle (~1 min wake), 750 h/month | single instance, ephemeral filesystem | https://render.com/docs/free |
+| Oracle Cloud Always Free VM | yes (card, unverified) | yes (plain VM) | idle/capacity risk (reported, unverified) | setup-heavy, home region, 2 Micro or 1,500 OCPU h/month | https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm |
+| GitHub Pages (static client) | yes | no | n/a (static) | 1 GB, 100 GB/month soft, no SaaS | https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits |
+
+Warnings: **rooms are lost on sleep, restart or redeploy** (memory-only state); **players reconnect only while the process stays up** (the seat hold is an in-process 60 s window — the server must stay alive to reseat anyone); **the free tiers are for parties, not public services** — Render suspends the service when the 750 h/month runs out, and GitHub Pages may throttle or refuse an over-quota site.
+
+### Cloud trade-off table (shortened, from the milestone research)
+
+| Option | $0 | Account | WebSocket | Fit for in-memory rooms | Source |
+|---|---|---|---|---|---|
+| Cloudflare Quick Tunnel (launcher default) | yes | no | yes | good (runs on the host; no sleep) — see [Playing Over the Internet](#playing-over-the-internet) | https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/ |
+| Render free web service | yes | yes | yes | ok while a party is connected; rooms lost on sleep/restart | https://render.com/docs/free |
+| Oracle Cloud Always Free VM | yes | yes (card) | yes | very good, most setup | https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm |
+| GitHub Pages (static client) | yes | yes | no | client only | https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits |
+| Koyeb free instance | yes (disputed) | yes | listed | ok, availability uncertain | https://www.koyeb.com/pricing |
+| Google Cloud Run | partial (billing) | yes | yes | poor — 60 min WebSocket timeout, no shared memory | https://docs.cloud.google.com/run/docs/triggering/websockets |
+| Fly.io | trial only | yes | yes | n/a (no free tier for new orgs) | https://docs.fly.io/about/pricing |
+
+What breaks in-memory rooms: scale to zero or idle sleep (Render), more than one instance, request timeouts that cut WebSockets (Cloud Run 60 min max), and any restart or redeploy. A tunnel from the host avoids all of these — it fails only when the host machine sleeps or goes offline.
+
 ## Playtesting alone
 
 ```bash
