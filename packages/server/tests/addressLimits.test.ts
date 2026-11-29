@@ -169,4 +169,24 @@ describe("per-address room cap", () => {
     await sdk.create("buzzer", createArgs(t, pid(2)));
     await expect(sdk.create("buzzer", createArgs(t, pid(3)))).rejects.toThrow();
   });
+
+  it("reports but does not refuse in observe mode", async () => {
+    const lines: Array<{ event: string; fields?: { key?: string } | undefined }> = [];
+    t = await bootBuzzer({
+      rateLimits: { join: { rate: 0.01, burst: 1 }, mode: "observe" },
+      logger: {
+        info: () => {},
+        warn: (event, fields) => {
+          lines.push({ event, fields: fields as { key?: string } | undefined });
+        },
+        error: () => {},
+      },
+    });
+    // over the join bucket: observed, not refused (the shared throttle used by both entries)
+    const sdk = new ColyseusSDK(t.endpoint);
+    await sdk.create("buzzer", createArgs(t, pid(1)));
+    await sdk.create("buzzer", createArgs(t, pid(2)));
+    expect(t.roomCodeService.size).toBe(2);
+    expect(lines.map((l) => l.event)).toContain("rate.limit");
+  });
 });

@@ -7,6 +7,7 @@ import {
   DEFAULT_MAX_PAYLOAD_BYTES,
   type ExpressApp,
   type GameServerOptions,
+  warnRateLimit,
 } from "./createGameServer.js";
 import { createJoinThrottle } from "./joinThrottle.js";
 import { RateLimiter, resolveRateLimits } from "./RateLimiter.js";
@@ -28,8 +29,15 @@ export async function startServer(options: StartServerOptions) {
       ? (app: ExpressApp) => mountStaticAndApi(app, handler, staticDir)
       : undefined;
   // The per-address connect throttle has to ride the custom transport explicitly (the default
-  // transport gets it inside createGameServer).
+  // transport gets it inside createGameServer). It honors the same mode and logger as every other
+  // rate limit, so observe mode reports and lets through instead of refusing.
   const rateLimits = resolveRateLimits(options.rateLimits);
+  const joinLimiter = new RateLimiter({
+    mode: rateLimits.mode,
+    ...(rateLimits.mode === "observe"
+      ? { onObserve: (key) => warnRateLimit(key, options.logger) }
+      : {}),
+  });
   const server = createGameServer({
     ...options,
     roomCodeService: resolved.roomCodeService,
@@ -39,7 +47,7 @@ export async function startServer(options: StartServerOptions) {
       path: "/",
       maxPayloadLength: options.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD_BYTES,
       beforeUpgrade: createJoinThrottle({
-        rateLimiter: new RateLimiter(),
+        rateLimiter: joinLimiter,
         bucket: rateLimits.join,
         trustProxy: resolved.trustProxy === true,
       }),
