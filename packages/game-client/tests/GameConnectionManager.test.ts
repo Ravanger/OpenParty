@@ -796,6 +796,95 @@ describe("waiting for the first state", () => {
   });
 });
 
+describe("sync timeout boundary", () => {
+  it("does not fail a sync that arrives at 9 s (within the 10 s default)", async () => {
+    vi.useFakeTimers();
+    const manager = newManager();
+    const { state, room } = seated(manager);
+    state.roomCode = "";
+    vi.spyOn(Client.prototype, "create").mockResolvedValue(room as never);
+    const created = manager.create();
+    await vi.advanceTimersByTimeAsync(9_000);
+    state.roomCode = "ABCD";
+    room.patch();
+    await created;
+    expect(manager.status).toBe("connected");
+    expect(manager.lastServerError).toBeUndefined();
+    vi.useRealTimers();
+  });
+
+  it("fails a sync that arrives at 11 s", async () => {
+    vi.useFakeTimers();
+    const manager = newManager();
+    const { state, room } = seated(manager);
+    state.roomCode = "";
+    vi.spyOn(Client.prototype, "create").mockResolvedValue(room as never);
+    const created = manager.create();
+    const rejection = expect(created).rejects.toThrow("Timed out");
+    await vi.advanceTimersByTimeAsync(11_000);
+    state.roomCode = "ABCD";
+    room.patch();
+    await rejection;
+    expect(manager.status).toBe("disconnected");
+    expect(manager.lastServerError).toEqual({
+      code: ErrorCode.CONNECTION_LOST,
+      message: CLIENT_MESSAGES.CONNECTION_LOST,
+    });
+    vi.useRealTimers();
+  });
+});
+
+describe("reconnect window", () => {
+  it("shows reconnecting then connected inside the window and keeps the session", () => {
+    vi.useFakeTimers();
+    const manager = newManager();
+    const { room } = seated(manager);
+    manager.attach(room);
+    room.dropConnection();
+    expect(manager.status).toBe("reconnecting");
+    expect(localStorage.getItem(`unit${counter}.roomCode`)).toBe("ABCD");
+    vi.advanceTimersByTime(1_000);
+    room.reconnected();
+    expect(manager.status).toBe("connected");
+    expect(localStorage.getItem(`unit${counter}.roomCode`)).toBe("ABCD");
+    expect(sessionStorage.getItem(`unit${counter}.reconnectionToken`)).toBe("stub-token");
+    vi.useRealTimers();
+  });
+
+  it("ends a drop that outlasts the window in the documented lost state, keeping the session", () => {
+    vi.useFakeTimers();
+    const manager = newManager();
+    const { room } = seated(manager);
+    manager.attach(room);
+    room.dropConnection();
+    expect(manager.status).toBe("reconnecting");
+    vi.advanceTimersByTime(15_001);
+    expect(manager.status).toBe("disconnected");
+    expect(manager.lastServerError).toEqual({
+      code: ErrorCode.CONNECTION_LOST,
+      message: CLIENT_MESSAGES.CONNECTION_LOST,
+    });
+    expect(manager.state).toBeUndefined();
+    expect(localStorage.getItem(`unit${counter}.roomCode`)).toBe("ABCD");
+    expect(sessionStorage.getItem(`unit${counter}.reconnectionToken`)).toBe("stub-token");
+    vi.useRealTimers();
+  });
+
+  it("does not fire the window for a room that reconnected before it expired", () => {
+    vi.useFakeTimers();
+    const manager = newManager();
+    const { room } = seated(manager);
+    manager.attach(room);
+    room.dropConnection();
+    vi.advanceTimersByTime(5_000);
+    room.reconnected();
+    vi.advanceTimersByTime(20_000);
+    expect(manager.status).toBe("connected");
+    expect(manager.lastServerError).toBeUndefined();
+    vi.useRealTimers();
+  });
+});
+
 describe("countdown", () => {
   it("counts down to the phase end using the server clock", () => {
     vi.useFakeTimers();

@@ -1013,6 +1013,7 @@ const manager = new GameConnectionManager<ButtonState>({
   storagePrefix: "button",             // browser storage namespace
   rootSchema: ButtonState,             // your state class (browser-safe: see below)
   syncTimeoutMs: 10000,                // optional: give up if the first state takes longer (default 10000)
+  reconnectTimeoutMs: 15000,           // optional: give up on a dropped connection after this long (default 15000)
   logger: console.warn,                // optional: receives the exception behind a local action failure (default console.warn)
 });
 manager.onMessage("FIRST", (payload) => { /* register pushed messages before connecting */ }); // payload: unknown by default
@@ -1058,8 +1059,10 @@ the exception goes to the `logger` option (default `console.warn`), never to `la
 
 ### Reconnects
 The Colyseus SDK reconnects by itself after a dropped connection and keeps the `Room`, `room.state` and every schema instance (views included).
-The manager shows `status === "reconnecting"` meanwhile and `"connected"` again afterwards; nothing is re-bound. `status` becomes `"disconnected"`
-when the server ends the session for good (kick, room closed, retries exhausted). After a page reload call `resume()`: it uses the
+The manager shows `status === "reconnecting"` meanwhile and `"connected"` again afterwards; nothing is re-bound. If a drop outlasts `reconnectTimeoutMs`
+(default 15000 ms), the manager declares the connection lost: `status` becomes `"disconnected"`, `lastServerError` carries the `CONNECTION_LOST`
+fixed text and the room is detached — the stored session is kept, so `resume()` can reclaim the seat later (the server may still hold it).
+`status` becomes `"disconnected"` when the server ends the session for good (kick, room closed, retries exhausted). After a page reload call `resume()`: it uses the
 reconnection token in `sessionStorage`, then falls back to the room code in `localStorage` (the server reattaches the seat by `playerId`).
 A client that joined with `joinAsSpectator` is remembered as a spectator and `resume()` rejoins it as one by code, never as a seated player.
 A failed `resume()` keeps the stored session so a later retry can reclaim the seat, unless an attempt was definitively refused (seat taken, room not found, kicked or seat removed, version mismatch, join refused, watch-only, full or invalid options), which clears it.

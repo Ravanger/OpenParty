@@ -95,3 +95,7 @@ Known traps in this repo, with the cause and the rule that keeps each one fixed.
 
 ## Harmless output during `verify`
 - **vitest:** `Failed to resolve dependency: svelte` warnings from `optimizeDeps`. Tests are unaffected; ignore them.
+## A long drop shows `disconnected` while the seat may still be held
+- **Symptom:** the UI shows `status === "disconnected"` and a `CONNECTION_LOST` toast after a network blip longer than the reconnect window.
+- **Cause:** `reconnectTimeoutMs` (default 15000 ms) declares the connection lost on drop; every listener is detached and `status` does not move again, even if the SDK's own reconnect completes afterwards.
+- **Rule:** the stored session is kept on purpose — `resume()` reclaims the seat later. Do not clear it (or call `leave()`) on the lost state.

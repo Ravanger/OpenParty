@@ -53,6 +53,8 @@ export interface GameConnectionOptions<TState> {
   rootSchema?: new () => TState;
   /** How long to wait for the room's first state before giving up. Default 10000 ms. */
   syncTimeoutMs?: number;
+  /** How long to keep trying to restore a dropped connection before declaring it lost. Default 15000 ms. */
+  reconnectTimeoutMs?: number;
   /** Receives the exception behind a local action failure, never shown to the UI. Default `console.warn`. */
   logger?: (message: string, error: unknown) => void;
   /** Replaces the manager's client-owned messages; unspecified keys keep the English defaults. */
@@ -73,6 +75,7 @@ export interface JoinOptions {
 
 const DEFAULT_API_PORT = 3001;
 const DEFAULT_SYNC_TIMEOUT_MS = 10_000;
+const DEFAULT_RECONNECT_TIMEOUT_MS = 15_000;
 /** Close codes that mean the seat or room is definitively gone, so a failed resume clears the stored session. Every other failure keeps it (fail safe). */
 const SESSION_CLEARING: ReadonlySet<CloseCode> = new Set([
   CLOSE_CODES.INVALID_OPTIONS,
@@ -119,6 +122,7 @@ export class GameConnectionManager<
   private spectating = false;
   private notify: (() => void) | undefined;
   private bound: { room: RoomLike<TState>; callback: () => void } | undefined;
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly track = createSubscriber((update) => {
     this.notify = update;
     this.bindState();
@@ -351,9 +355,15 @@ export class GameConnectionManager<
     this.bindState();
     this.clock.attach(room);
     this.bus.bind(room);
-    room.onDrop(() => this.whileAttached(room, () => (this.status = "reconnecting")));
+    room.onDrop(() =>
+      this.whileAttached(room, () => {
+        this.status = "reconnecting";
+        this.armReconnectWindow();
+      }),
+    );
     room.onReconnect(() =>
       this.whileAttached(room, () => {
+        this.clearReconnectWindow();
         this.status = "connected";
         this.rememberToken(room);
       }),
@@ -438,6 +448,28 @@ export class GameConnectionManager<
     });
   }
 
+  /** Arms the reconnect window: a drop that outlasts it is declared lost. */
+  private armReconnectWindow(): void {
+    this.clearReconnectWindow();
+    this.reconnectTimer = setTimeout(
+      () => this.expireReconnectWindow(),
+      this.options.reconnectTimeoutMs ?? DEFAULT_RECONNECT_TIMEOUT_MS,
+    );
+  }
+
+  /** Clears the armed reconnect window, if any. */
+  private clearReconnectWindow(): void {
+    if (this.reconnectTimer !== undefined) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = undefined;
+  }
+
+  /** A drop that outlasted the window: the connection is lost (the session survives for a later resume). */
+  private expireReconnectWindow(): void {
+    this.reconnectTimer = undefined;
+    this.detach("disconnected");
+    this.fail(ErrorCode.CONNECTION_LOST);
+  }
+
   /** Leaves a room without letting a failing `leave()` escape as an unhandled rejection. */
   private leaveQuietly(room: RoomLike<TState>, consented = true): void {
     void room.leave(consented).catch(() => undefined);
@@ -457,6 +489,7 @@ export class GameConnectionManager<
 
   private detach(status?: ConnectionStatus): void {
     this.unbindState();
+    this.clearReconnectWindow();
     this.stateFeedback.stop();
     this.clock.detach();
     this.bus.unbind();

@@ -26,6 +26,7 @@ export const manager = new GameConnectionManager<ButtonState>({
   ...(apiBase === undefined ? {} : { apiBase }),
   storagePrefix: "button",
   rootSchema: ButtonState,
+  // reconnectTimeoutMs: 15000, // optional: give up on a dropped connection after this long (default 15000 ms)
 });
 void manager.resume();       // page load: stored token, then stored room code
 ```
@@ -63,6 +64,8 @@ The lower-level `readCodeParam(search, param)` reads any query param and validat
 ## Read state reactively
 
 `status` (`"idle" | "connecting" | "connected" | "reconnecting" | "disconnected"`), `state`, `playerId`, `roomCode`, `isHost`, `isSpectator` and `me()` are reactive: reading them in `$derived`, `$effect` or a template re-runs on every patch.
+
+A dropped connection flips `status` to `"reconnecting"`; if it restores, `status` returns to `"connected"` and the session survives. A drop that outlasts `reconnectTimeoutMs` (default 15000 ms) declares the connection lost: `status` becomes `"disconnected"`, `lastServerError` carries the fixed `CONNECTION_LOST` text and the room is detached — the stored session is kept, so a later `resume()` can reclaim the seat (the server may still hold it).
 
 ```svelte
 <script lang="ts">
