@@ -88,4 +88,10 @@ describe("single-origin mode", () => {
     const response = await fetch(`${httpBase()}/..%2Fsecret.txt`);
     expect(response.status).toBe(404);
   });
+
+  it("answers a request target the URL parser rejects with 400, not a 500 stack trace", async () => {
+    const response = await rawRequest("GET", "//");
+    expect(response.status).toBe(400);
+    expect(response.body).toBe("Bad Request");
+  });
 });

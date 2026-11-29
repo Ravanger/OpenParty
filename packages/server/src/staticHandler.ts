@@ -71,7 +71,9 @@ export async function serveStaticFile(
  * under `/api/` — or the `/healthz` probe — goes to `apiHandler`, everything else is served from `root`
  * (a built client's `dist`).
  * Matchmake routes are answered before this app runs, and the catch-all `use` keeps the router's
- * default root route from claiming `/`, so the static handler serves `index.html` at the root.
+ * default root route from claiming `/`, so the static handler serves `index.html` at the root. A request
+ * target the URL parser rejects (such as `//`) gets the same 400 as a malformed static URL — it is never
+ * thrown into the transport, whose default error page would send the stack trace to the caller.
  */
 export function mountStaticAndApi(
   app: ExpressApp,
@@ -79,7 +81,13 @@ export function mountStaticAndApi(
   root: string,
 ): void {
   app.use(async (req: ExpressRequest, res: ExpressResponse) => {
-    const pathname = new URL(req.url, "http://localhost").pathname;
+    let pathname: string;
+    try {
+      pathname = new URL(req.url, "http://localhost").pathname;
+    } catch {
+      await serveStaticFile(req.url, root, res);
+      return;
+    }
     if (pathname === "/healthz" || pathname === "/api" || pathname.startsWith("/api/")) {
       const request = toFetchRequest(req);
       if (request === undefined) {
