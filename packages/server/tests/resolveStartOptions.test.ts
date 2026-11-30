@@ -60,6 +60,25 @@ describe("resolveStartOptions", () => {
     ).toMatchObject({ port: 5, apiPort: 6 });
   });
 
+  it("takes staticDir from options or the STATIC_DIR environment", () => {
+    expect(resolveStartOptions({ staticDir: "/srv/client" }, {}).staticDir).toBe("/srv/client");
+    expect(resolveStartOptions({}, { STATIC_DIR: "/srv/client" }).staticDir).toBe("/srv/client");
+  });
+
+  it("prefers an explicit staticDir over the environment", () => {
+    expect(
+      resolveStartOptions({ staticDir: "/opt/client" }, { STATIC_DIR: "/srv/client" }).staticDir,
+    ).toBe("/opt/client");
+  });
+
+  it("ignores an empty STATIC_DIR", () => {
+    expect(resolveStartOptions({}, { STATIC_DIR: "" }).staticDir).toBeUndefined();
+  });
+
+  it("leaves staticDir unset when neither source provides it", () => {
+    expect(resolveStartOptions({}, {}).staticDir).toBeUndefined();
+  });
+
   it("reads HOST from the environment and ignores an empty one", () => {
     expect(resolveStartOptions({}, { HOST: "0.0.0.0" }).host).toBe("0.0.0.0");
     expect(resolveStartOptions({}, { HOST: "" }).host).toBeUndefined();

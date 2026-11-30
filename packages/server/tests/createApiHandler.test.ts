@@ -23,13 +23,21 @@ describe("createApiHandler", () => {
     expect(await res.json()).toEqual({ error: "Game code not found" });
   });
 
-  it.each(["", "?code=abcd", "?code=ABC", "?code=ABCDE", "?code=AB1D"])(
+  it.each(["", "?code=abcd", "?code=ABC", "?code=ABCDEFGHI", "?code=AB1D"])(
     "400s the query %j",
     async (query) => {
       const res = call(`/api/resolve-code${query}`);
       expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: "Invalid code format. Must be 4-8 uppercase letters.",
+      });
     },
   );
+
+  it("accepts a 5-to-8-letter code format and 404s an unregistered one", async () => {
+    const res = call("/api/resolve-code?code=ABCDE");
+    expect(res.status).toBe(404);
+  });
 
   it("405s other methods on the route", async () => {
     const res = call("/api/resolve-code?code=ABCD", "POST");
@@ -120,6 +128,55 @@ describe("createApiHandler", () => {
         }),
       );
       expect(otherPort.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    });
+  });
+
+  describe("/healthz", () => {
+    const health = (method = "GET", origin?: string) =>
+      handle(
+        new Request("http://x/healthz", { method, headers: origin ? { Origin: origin } : {} }),
+      );
+
+    it("answers 200 with a fixed body, carrying no secrets", async () => {
+      const res = health();
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe("application/json");
+      expect(await res.json()).toEqual({ status: "ok" });
+    });
+
+    it("is answered without CORS headers, even for an Origin", () => {
+      const res = health("GET", "http://localhost:5173");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+      expect(res.headers.get("Vary")).toBeNull();
+    });
+
+    it("is never throttled, even after the bucket is exhausted", async () => {
+      const limiter = new RateLimiter({ clock: () => 0 });
+      const throttled = createApiHandler(codes, { limiter });
+      for (let i = 0; i < 11; ++i) {
+        throttled(new Request("http://x/api/resolve-code?code=ABCD"), {
+          remoteAddress: "10.0.0.1",
+        });
+      }
+      const refused = throttled(new Request("http://x/api/resolve-code?code=ABCD"), {
+        remoteAddress: "10.0.0.1",
+      });
+      expect(refused.status).toBe(429);
+      const res = throttled(new Request("http://x/healthz"), { remoteAddress: "10.0.0.1" });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ status: "ok" });
+    });
+
+    it("405s a non-GET method", async () => {
+      const res = health("POST");
+      expect(res.status).toBe(405);
+      expect(await res.json()).toEqual({ error: "Method not allowed" });
+    });
+
+    it("answers with or without a query string", () => {
+      const res = handle(new Request("http://x/healthz?probe=1"));
+      expect(res.status).toBe(200);
     });
   });
 

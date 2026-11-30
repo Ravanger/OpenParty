@@ -37,6 +37,9 @@ const strings = getStrings();
 
     {#if vm.showJoinInfo}
       <div class="room-info card taped">
+        <div class="connectivity">
+          <span class="chip chip--sky">{vm.isOnline ? strings.onlineBadge : strings.lanBadge}</span>
+        </div>
         <p class="caption">{strings.roomCodeLabel}</p>
         <div class="room-code-display">
           <span class="room-code">{vm.roomCode}</span>
@@ -47,12 +50,17 @@ const strings = getStrings();
           {/if}
         </div>
         <!-- Always present so a screen reader announces the status change, not just new markup. -->
-        <p class="copy-status" aria-live="polite">{vm.copyStatusText}</p>
+        <p class="copy-status" aria-live="polite">{vm.copyStatusText || vm.linkCopyStatusText}</p>
         <div class="qr-box">
           <QrCode text={vm.shareUrl} />
         </div>
         <p class="share-instructions">
           {`${strings.shareInstructions} `}<code>{vm.shareUrl}</code>
+          {#if !vm.isSpectator}
+            <button type="button" class="btn btn--secondary" onclick={() => vm.copyLink()}>
+              {strings.copyLink}
+            </button>
+          {/if}
         </p>
       </div>
     {/if}
@@ -169,6 +177,12 @@ const strings = getStrings();
     text-align: center;
   }
 
+  .connectivity {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 0.5rem;
+  }
+
   .room-code-display {
     display: flex;
     align-items: center;
@@ -209,6 +223,10 @@ const strings = getStrings();
     margin-top: 0.25rem;
     font-weight: 700;
     word-break: break-all;
+  }
+
+  .share-instructions .btn {
+    margin-top: 0.5rem;
   }
 
   h2 {

@@ -51,6 +51,7 @@ const LIMITS: ResolvedRateLimits = {
   setName: { rate: 2, burst: 2 },
   resolveCode: { rate: 1, burst: 10 },
   exportReplay: { rate: 0.2, burst: 1 },
+  join: { rate: 2, burst: 30 },
   mode: "enforce",
 };
 

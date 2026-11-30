@@ -256,3 +256,113 @@ describe("WaitingRoomViewModel", () => {
     expect(new WaitingRoomViewModel(guest.manager).showWaitingPanel).toBe(false);
   });
 });
+
+describe("WaitingRoomViewModel connectivity", () => {
+  const vmFor = (origin: string) =>
+    new WaitingRoomViewModel(client().manager, {
+      location: () => ({ origin, pathname: "/" }),
+    });
+
+  it("reports online for a public origin", () => {
+    expect(vmFor("https://abcd-xyz.trycloudflare.com").isOnline).toBe(true);
+    expect(vmFor("https://party.example.com").isOnline).toBe(true);
+  });
+
+  it("reports LAN for loopback, private-range and .local origins", () => {
+    expect(vmFor("http://localhost:3000").isOnline).toBe(false);
+    expect(vmFor("http://127.0.0.1:5173").isOnline).toBe(false);
+    expect(vmFor("http://127.15.200.9:2567").isOnline).toBe(false);
+    expect(vmFor("http://[::1]:3000").isOnline).toBe(false);
+    expect(vmFor("http://10.0.0.4:3000").isOnline).toBe(false);
+    expect(vmFor("http://172.16.0.1:3000").isOnline).toBe(false);
+    expect(vmFor("http://172.31.255.254:3000").isOnline).toBe(false);
+    expect(vmFor("http://192.168.1.10:5173").isOnline).toBe(false);
+    expect(vmFor("http://169.254.1.1:3000").isOnline).toBe(false);
+    expect(vmFor("http://printer.local:3000").isOnline).toBe(false);
+    expect(vmFor("http://Bonjour.LOCAL:3000").isOnline).toBe(false);
+  });
+
+  it("reports LAN for an unparseable origin, never claims a public one", () => {
+    expect(vmFor("not-a-url").isOnline).toBe(false);
+  });
+
+  it("lets a public-looking address outside the private ranges stay online", () => {
+    expect(vmFor("http://172.32.0.1:3000").isOnline).toBe(true);
+    expect(vmFor("http://8.8.8.8:3000").isOnline).toBe(true);
+  });
+});
+
+describe("WaitingRoomViewModel copyLink", () => {
+  it("copies the share URL and reports the outcome", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const vm = new WaitingRoomViewModel(client().manager, { clipboard: { writeText } });
+    expect(vm.linkCopyState).toBe("idle");
+    await vm.copyLink();
+    expect(writeText).toHaveBeenCalledWith(vm.shareUrl);
+    expect(vm.linkCopyState).toBe("copied");
+    expect(vm.linkCopyStatusText).toBe("Copied!");
+    vi.advanceTimersByTime(2000);
+    expect(vm.linkCopyState).toBe("idle");
+    expect(vm.linkCopyStatusText).toBe("");
+  });
+
+  it("marks the link copy failed when the clipboard rejects", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    const vm = new WaitingRoomViewModel(client().manager, { clipboard: { writeText } });
+    await vm.copyLink();
+    expect(vm.linkCopyState).toBe("failed");
+    expect(vm.linkCopyStatusText).toBe("Link copy failed, the link is on screen");
+  });
+
+  it("cancels the pending link copy reset when destroyed", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const vm = new WaitingRoomViewModel(client().manager, { clipboard: { writeText } });
+    await vm.copyLink();
+    expect(vm.linkCopyState).toBe("copied");
+    vm.destroy();
+    vi.advanceTimersByTime(2000);
+    expect(vm.linkCopyState).toBe("copied");
+  });
+});
+
+describe("WaitingRoomViewModel connectivity (more)", () => {
+  it("reports LAN for a URL whose hostname is empty", () => {
+    const vm = new WaitingRoomViewModel(client().manager, {
+      location: () => ({ origin: "about:blank", pathname: "/" }),
+    });
+    expect(vm.isOnline).toBe(false);
+  });
+});
+
+describe("WaitingRoomViewModel link copy timing", () => {
+  it("marks the link copy copied and back to idle after 2000 ms, a second copy extending the window", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const vm = new WaitingRoomViewModel(client().manager, { clipboard: { writeText } });
+    await vm.copyLink();
+    expect(vm.linkCopyState).toBe("copied");
+    vi.advanceTimersByTime(1500);
+    await vm.copyLink();
+    vi.advanceTimersByTime(1999); // past the first copy's window, within the second's
+    expect(vm.linkCopyState).toBe("copied");
+    vi.advanceTimersByTime(1);
+    expect(vm.linkCopyState).toBe("idle");
+  });
+
+  it("marks the link copy failed when the clipboard rejects, and a failure survives a pending reset", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const vm = new WaitingRoomViewModel(client().manager, { clipboard: { writeText } });
+    await vm.copyLink();
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    vi.advanceTimersByTime(1000);
+    await expect(vm.copyLink()).resolves.toBeUndefined();
+    expect(vm.linkCopyState).toBe("failed");
+    vi.advanceTimersByTime(2000); // the first copy's pending reset must not clear a failure
+    expect(vm.linkCopyState).toBe("failed");
+  });
+
+  it("marks the link copy failed when the browser has no clipboard", async () => {
+    const vm = new WaitingRoomViewModel(client().manager);
+    await expect(vm.copyLink()).resolves.toBeUndefined();
+    expect(vm.linkCopyState).toBe("failed");
+  });
+});

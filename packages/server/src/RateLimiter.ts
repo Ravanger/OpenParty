@@ -16,6 +16,8 @@ export interface RateLimits {
   resolveCode?: TokenBucket;
   /** EXPORT_REPLAY per host seat (the only caller that builds a bundle). Default one per 5 s, burst 1. */
   exportReplay?: TokenBucket;
+  /** WebSocket connections per remote address. Default 2/s, burst 30. */
+  join?: TokenBucket;
   /** "enforce" refuses over-limit traffic; "observe" only reports it. Default "enforce". */
   mode?: "observe" | "enforce";
 }
@@ -26,6 +28,7 @@ export interface ResolvedRateLimits {
   setName: TokenBucket;
   resolveCode: TokenBucket;
   exportReplay: TokenBucket;
+  join: TokenBucket;
   mode: "observe" | "enforce";
 }
 
@@ -37,6 +40,8 @@ export const DEFAULT_SET_NAME_BUCKET: TokenBucket = { rate: 2, burst: 2 };
 export const DEFAULT_RESOLVE_CODE_BUCKET: TokenBucket = { rate: 1, burst: 10 };
 /** Default EXPORT_REPLAY limit per host seat: one per 5 s, burst 1. */
 export const DEFAULT_EXPORT_REPLAY_BUCKET: TokenBucket = { rate: 0.2, burst: 1 };
+/** Default WebSocket-connection limit per remote address: 2/s, burst 30 — a shared router NAT of ~12 phones is unaffected. */
+export const DEFAULT_JOIN_BUCKET: TokenBucket = { rate: 2, burst: 30 };
 
 /** Resolve `rateLimits` against the defaults, which leave a normal party unaffected. */
 export function resolveRateLimits(options?: RateLimits): ResolvedRateLimits {
@@ -45,6 +50,7 @@ export function resolveRateLimits(options?: RateLimits): ResolvedRateLimits {
     setName: options?.setName ?? DEFAULT_SET_NAME_BUCKET,
     resolveCode: options?.resolveCode ?? DEFAULT_RESOLVE_CODE_BUCKET,
     exportReplay: options?.exportReplay ?? DEFAULT_EXPORT_REPLAY_BUCKET,
+    join: options?.join ?? DEFAULT_JOIN_BUCKET,
     mode: options?.mode ?? "enforce",
   };
 }

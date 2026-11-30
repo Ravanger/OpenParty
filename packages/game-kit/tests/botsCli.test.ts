@@ -87,7 +87,7 @@ describe("botsCli", () => {
     expect(err).toEqual([
       "Usage: bun run bots <CODE> [count=3] [--endpoint ws://localhost:2567] [--api-port 3001] " +
         "[--bot-skill=0..1]\n" +
-        "CODE is 4 letters; count is 1 to 5.",
+        "CODE is 4-8 letters; count is 1 to 5.",
     ]);
     expect(exits).toEqual([2]);
   });
@@ -118,7 +118,7 @@ describe("botsCli", () => {
     expect(err).toEqual([
       "Usage: bun run bots <CODE> [count=3] [--endpoint ws://localhost:2567] [--api-port 3001] " +
         "[--bot-skill=0..1]\n" +
-        "CODE is 4 letters; count is 1 to 5.",
+        "CODE is 4-8 letters; count is 1 to 5.",
     ]);
     expect(exits).toEqual([2]);
   });

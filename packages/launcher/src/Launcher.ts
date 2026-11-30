@@ -7,13 +7,19 @@ import type { BaseGameState } from "@openparty/shared/schema";
 import type { LaunchArgs, LaunchMode } from "./LaunchArgs.js";
 import { type BrowserSpawner, lanUrls, openBrowser } from "./network.js";
 import { ProcessGroup } from "./ProcessGroup.js";
+import type { PublicUrlHandle } from "./PublicUrlProvider.js";
 import { DEFAULT_PORTS } from "./ports.js";
-import { StaticSite } from "./StaticSite.js";
+import { DEFAULT_PROVIDER, resolvePublicUrlProvider } from "./providers/index.js";
 import type { LaunchBots, LaunchCommands, LaunchConfig, LaunchDemo, LaunchPorts } from "./types.js";
+
+/** The join-link re-print when nothing else is known yet: the public URL itself. */
+const baseUrlShow = (url: string): string => url;
 
 const DEFAULT_READY_TIMEOUT_MS = 30_000;
 const POLL_MS = 200;
 const LEAVE_TIMEOUT_MS = 1000;
+const MAX_TUNNEL_RESTARTS = 3;
+const DEFAULT_TUNNEL_RETRY_DELAY_MS = 1000;
 
 /** The child-process commands the launcher runs by default; Vite is pinned to the dev client port next to `--strictPort`. */
 export const defaultCommands = (ports: LaunchPorts): LaunchCommands => ({
@@ -30,9 +36,16 @@ export class Launcher<TState extends BaseGameState> {
   private readonly open: (url: string) => void;
   private readonly log: (line: string) => void;
   private readonly processes: ProcessGroup;
-  private readonly site = new StaticSite();
   private readonly probe = new ServerProbe();
   private table: { leave(): Promise<void> } | undefined;
+  private tunnel: PublicUrlHandle | undefined;
+  private tunnelContext: { online: true | string; gamePort: number } | undefined;
+  private tunnelGivenUp = false;
+  private stopRequested = false;
+  private announce: { forUrl: (url: string) => string; openBrowser: boolean } = {
+    forUrl: baseUrlShow,
+    openBrowser: false,
+  };
   private failure: string | undefined;
   private started = false;
 
@@ -61,7 +74,12 @@ export class Launcher<TState extends BaseGameState> {
 
   /** Resolves once the game is being served; bots and the demo carry on in the background. */
   async start(args: LaunchArgs): Promise<void> {
+    this.stopRequested = false;
+    this.tunnelGivenUp = false;
+    this.tunnelContext = undefined;
+    this.announce = { forUrl: baseUrlShow, openBrowser: false };
     const { mode } = args;
+    const singleOrigin = mode === "prod";
     const botsRun =
       args.bots === undefined
         ? undefined
@@ -70,47 +88,82 @@ export class Launcher<TState extends BaseGameState> {
       args.demo === undefined
         ? undefined
         : { demo: this.require(this.config.demo, "demo"), count: args.demo };
-    const clientPort = mode === "prod" ? this.ports.production : this.ports.clientDev;
+    const gamePort = singleOrigin ? this.ports.production : this.ports.game;
+    const clientPort = singleOrigin ? this.ports.production : this.ports.clientDev;
     await this.assertPortsFree({
-      "game server": this.ports.game,
-      API: this.ports.api,
+      "game server": gamePort,
+      // Single-origin prod serves the client, the code API and the WebSocket on the game port.
+      ...(singleOrigin ? {} : { API: this.ports.api }),
       client: clientPort,
     });
-    if (mode === "prod") {
+    if (singleOrigin) {
       this.log("Building client...");
-      await this.processes.run("Building client", this.commands.build, this.config.gameDir);
+      // The client is built against the single-origin flag; at runtime it derives both endpoints from window.location.origin.
+      await this.processes.run("Building client", this.commands.build, this.config.gameDir, {
+        VITE_SAME_ORIGIN: "1",
+      });
     }
-    await this.startGameServer(mode);
-    if (mode === "prod") await this.serveProduction(clientPort);
-    else await this.startClientDev();
+    await this.startGameServer(mode, gamePort, singleOrigin);
+    if (!singleOrigin) await this.startClientDev();
 
-    const url = `http://localhost:${clientPort}`;
-    this.log(`Ready (${mode}): ${url}`);
-    if (mode !== "dev") {
-      for (const lan of lanUrls(clientPort)) this.log(`Guests on this network: ${lan}`);
+    let tunnel: PublicUrlHandle | undefined;
+    if (args.online !== undefined) {
+      tunnel = await this.startTunnel(args.online, gamePort);
+      this.tunnel = tunnel;
     }
-    this.log("Press Ctrl+C to stop");
+    const url = tunnel !== undefined ? tunnel.url : `http://localhost:${clientPort}`;
     this.started = true;
-    if (demoRun) {
-      this.startDemo(demoRun.demo, demoRun.count, url, args.openBrowser, args.skill).catch(
-        (error: unknown) => this.log(`Demo stopped: ${this.messageOf(error)}`),
+    // Re-show what the initial show showed, so a tunnel restart re-prints the join link.
+    this.announce = { forUrl: baseUrlShow, openBrowser: args.openBrowser };
+    try {
+      this.log(`Ready (${mode}): ${url}`);
+      if (tunnel !== undefined) {
+        this.log(
+          "Online: guests need no account, but anyone with the link can reach the room — and the link changes every run.",
+        );
+      }
+      if (mode !== "dev") {
+        for (const lan of lanUrls(clientPort)) this.log(`Guests on this network: ${lan}`);
+      }
+      this.log("Press Ctrl+C to stop");
+      const connection = this.connection(
+        args.skill,
+        gamePort,
+        singleOrigin ? gamePort : this.ports.api,
       );
-    } else if (botsRun) {
-      this.startBots(botsRun.bots, botsRun.count, url, args.openBrowser, args.skill).catch(
-        (error: unknown) => this.log(`Bots stopped: ${this.messageOf(error)}`),
-      );
-    } else {
-      this.show(url, args.openBrowser);
+      if (demoRun) {
+        this.startDemo(demoRun.demo, demoRun.count, connection, url, args.openBrowser).catch(
+          (error: unknown) => this.log(`Demo stopped: ${this.messageOf(error)}`),
+        );
+      } else if (botsRun) {
+        this.startBots(botsRun.bots, botsRun.count, connection, url, args.openBrowser).catch(
+          (error: unknown) => this.log(`Bots stopped: ${this.messageOf(error)}`),
+        );
+      } else {
+        this.show(url, args.openBrowser);
+      }
+    } catch (error) {
+      if (this.tunnel !== undefined) {
+        await this.stopTunnel();
+      }
+      throw error;
     }
   }
 
-  /** Synchronously kills every spawned process, without waiting for it to leave; for handlers that may not await. */
+  /** Synchronously kills every spawned process, the tunnel included, without waiting for it to leave; for handlers that may not await. */
   killNow(): void {
+    this.stopRequested = true;
     this.processes.stop();
+    if (this.tunnel !== undefined) {
+      const handle = this.tunnel;
+      this.tunnel = undefined;
+      void Promise.resolve(handle.stop()).catch(() => undefined);
+    }
   }
 
-  /** Leaves the bot or demo table (waiting at most a second), then stops every process and the static site. */
+  /** Leaves the bot or demo table (waiting at most a second), then stops the tunnel and every spawned process. */
   async stop(): Promise<void> {
+    this.stopRequested = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const patience = new Promise<void>((done) => {
       timer = setTimeout(done, LEAVE_TIMEOUT_MS);
@@ -121,7 +174,86 @@ export class Launcher<TState extends BaseGameState> {
       clearTimeout(timer);
     }
     this.processes.stop();
-    await this.site.close();
+    await this.stopTunnel();
+  }
+
+  private async stopTunnel(): Promise<void> {
+    const handle = this.tunnel;
+    this.tunnel = undefined;
+    this.tunnelContext = undefined;
+    if (handle === undefined) return;
+    try {
+      await handle.stop();
+    } catch {
+      // The tunnel is dying anyway; the caller stops the rest regardless.
+    }
+  }
+
+  private async startTunnel(online: true | string, gamePort: number): Promise<PublicUrlHandle> {
+    this.log("Opening a public tunnel...");
+    const name = online === true ? DEFAULT_PROVIDER : online;
+    const provider = this.config.publicUrlProvider ?? resolvePublicUrlProvider(name);
+    provider.onEnded = (message) => {
+      // A tunnel that ends mid-start is reported through the start rejection, not the restart path.
+      const context = this.tunnelContext;
+      const tunnel = this.tunnel;
+      if (!this.started || context === undefined || tunnel === undefined || this.stopRequested)
+        return;
+      void this.restartTunnel(context, tunnel, message);
+    };
+    const handle = await provider.start(gamePort);
+    this.tunnelContext = { online, gamePort };
+    this.log(`Public URL: ${handle.url}`);
+    return handle;
+  }
+
+  /**
+   * Restarts a tunnel that ended mid-run, bounded per death: at most {@link MAX_TUNNEL_RESTARTS}
+   * attempts, each after a backoff that grows with the attempt number. Never fails the launch —
+   * the game server stays up; the host is told when the tunnel is down for good.
+   */
+  private async restartTunnel(
+    context: { online: true | string; gamePort: number },
+    dead: PublicUrlHandle,
+    message: string,
+  ): Promise<void> {
+    // The dead handle is already dying; stop it (best effort) and move on.
+    this.tunnel = undefined;
+    void Promise.resolve(dead.stop()).catch(() => undefined);
+    for (let attempt = 1; attempt <= MAX_TUNNEL_RESTARTS; ++attempt) {
+      this.log(
+        `The tunnel ended (${message}); restarting (attempt ${attempt} of ${MAX_TUNNEL_RESTARTS})...`,
+      );
+      await this.sleep((this.config.tunnelRetryDelayMs ?? DEFAULT_TUNNEL_RETRY_DELAY_MS) * attempt);
+      if (this.stopRequested) return;
+      try {
+        const handle = await this.startTunnel(context.online, context.gamePort);
+        if (this.stopRequested) {
+          void Promise.resolve(handle.stop()).catch(() => undefined);
+          return;
+        }
+        this.tunnel = handle;
+        this.tunnelGivenUp = false;
+        this.log(`Link changed: ${handle.url}`);
+        this.show(this.announce.forUrl(handle.url), this.announce.openBrowser);
+        return;
+      } catch (error) {
+        this.log(
+          `Tunnel restart failed (attempt ${attempt} of ${MAX_TUNNEL_RESTARTS}): ${this.messageOf(error)}`,
+        );
+      }
+    }
+    if (!this.tunnelGivenUp) {
+      this.tunnelGivenUp = true;
+      this.log(
+        `Tunnel is down after ${MAX_TUNNEL_RESTARTS} failed attempts. The game server keeps running, but guests need the new link to join.`,
+      );
+    }
+  }
+
+  /** The URL guests should open right now: the live tunnel's URL, or the captured fallback when no tunnel is running. Resolves at show time so a tunnel restart mid-table cannot leave a stale link up. */
+  private currentUrl(fallback: string): string {
+    return this.tunnel?.url ?? fallback;
   }
 
   private show(url: string, openBrowser: boolean): void {
@@ -166,17 +298,23 @@ export class Launcher<TState extends BaseGameState> {
     this.log(`${label} is ready`);
   }
 
-  private async startGameServer(mode: LaunchMode): Promise<void> {
+  private async startGameServer(
+    mode: LaunchMode,
+    gamePort: number,
+    singleOrigin: boolean,
+  ): Promise<void> {
     this.log("Starting game server...");
+    const dist = join(this.config.gameDir, "dist");
     this.processes.start("game server", this.commands.server, this.config.gameDir, {
-      PORT: String(this.ports.game),
-      API_PORT: String(this.ports.api),
+      PORT: String(gamePort),
+      ...(singleOrigin ? { STATIC_DIR: dist } : { API_PORT: String(this.ports.api) }),
       // Host mode serves guests over the LAN; their browsers must reach and read the code API too.
       ...(mode === "host" ? { HOST: "0.0.0.0", ALLOWED_ORIGINS: "*" } : {}),
     });
     await this.waitUntilReady("Game server", () =>
-      this.probe.isGameServer(this.ports.game, this.ports.api),
+      this.probe.isGameServer(gamePort, singleOrigin ? gamePort : this.ports.api),
     );
+    if (singleOrigin) this.log(`Serving ${dist} on port ${gamePort}`);
   }
 
   private async startClientDev(): Promise<void> {
@@ -187,16 +325,14 @@ export class Launcher<TState extends BaseGameState> {
     );
   }
 
-  private async serveProduction(port: number): Promise<void> {
-    const dist = join(this.config.gameDir, "dist");
-    await this.site.serve(dist, port);
-    this.log(`Serving ${dist} on port ${port}`);
-  }
-
-  private connection(skill?: number): BotConnection & { bot: BotOptions } {
+  private connection(
+    skill: number | undefined,
+    gamePort: number,
+    apiPort: number,
+  ): BotConnection & { bot: BotOptions } {
     return {
-      endpoint: `ws://localhost:${this.ports.game}`,
-      apiPort: this.ports.api,
+      endpoint: `ws://localhost:${gamePort}`,
+      apiPort,
       bot: {
         log: (line: string) => this.log(`Bots: ${line}`),
         ...(skill !== undefined ? { skill } : {}),
@@ -207,30 +343,34 @@ export class Launcher<TState extends BaseGameState> {
   private async startBots(
     bots: LaunchBots<TState>,
     count: number,
+    connection: BotConnection & { bot: BotOptions },
     clientUrl: string,
     browser: boolean,
-    skill?: number,
   ): Promise<void> {
-    const table = new BotTable({ ...bots.kit, ...this.connection(skill) });
+    const table = new BotTable({ ...bots.kit, ...connection });
     this.table = table;
     const code = await table.open();
     this.log(`Room ${code}: bots join once you have entered your name`);
-    this.show(joinUrl(`${clientUrl}/`, code), browser);
+    const forUrl = (url: string) => joinUrl(`${url}/`, code);
+    this.announce = { forUrl, openBrowser: browser };
+    this.show(forUrl(this.currentUrl(clientUrl)), browser);
     for (const bot of await table.seatBots({ count })) this.log(`${bot.name} joined ${code}`);
   }
 
   private async startDemo(
     demo: LaunchDemo<TState>,
     count: number,
+    connection: BotConnection & { bot: BotOptions },
     clientUrl: string,
     browser: boolean,
-    skill?: number,
   ): Promise<void> {
-    const table: DemoTable<TState> = demo.create({ ...this.connection(skill), bots: count });
+    const table: DemoTable<TState> = demo.create({ ...connection, bots: count });
     this.table = table;
     const code = await table.open();
     this.log(`Demo room ${code}: watch-only, ${count + 1} bots play one game`);
-    this.show(tvUrl(`${clientUrl}/`, code), browser);
+    const forUrl = (url: string) => tvUrl(`${url}/`, code);
+    this.announce = { forUrl, openBrowser: browser };
+    this.show(forUrl(this.currentUrl(clientUrl)), browser);
     await table.seatBots();
     await table.finished();
     this.log("Demo finished; Ctrl+C to exit");

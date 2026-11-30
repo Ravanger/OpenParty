@@ -22,15 +22,18 @@ export const JOIN_DATA_KEY_MAX_LENGTH = 32;
 /** Longest string value in a join's `joinData` map; number and boolean values are unbounded. */
 export const JOIN_DATA_VALUE_MAX_LENGTH = 256;
 
-/** How many letters a room code has. */
+/** How many letters a room code has by default; online mode opts into more via `roomCodeLength`. */
 export const ROOM_CODE_LENGTH = 4;
+
+/** Longest room code the format accepts; `RoomCodeSchema` takes the range `ROOM_CODE_LENGTH`..`ROOM_CODE_MAX_LENGTH`. */
+export const ROOM_CODE_MAX_LENGTH = 8;
 
 /** The alphabet room codes are drawn from. */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 const NON_ROOM_CODE_CHARACTERS = new RegExp(`[^${ROOM_CODE_ALPHABET}]`, "g");
 
-/** Uppercases `raw`, keeps only room-code characters and cuts to the code length. */
+/** Uppercases `raw`, keeps only room-code characters and cuts to the longest accepted code. */
 export function sanitizeRoomCode(raw: string): string {
-  return raw.toUpperCase().replace(NON_ROOM_CODE_CHARACTERS, "").slice(0, ROOM_CODE_LENGTH);
+  return raw.toUpperCase().replace(NON_ROOM_CODE_CHARACTERS, "").slice(0, ROOM_CODE_MAX_LENGTH);
 }

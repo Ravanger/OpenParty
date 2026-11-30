@@ -320,3 +320,26 @@ describe("LobbyScreen", () => {
     expect(screen.getByText("Warten auf den Gastgeber...")).toBeInTheDocument();
   });
 });
+
+describe("LobbyScreen connectivity", () => {
+  it("shows the LAN badge and a copy-link button that writes the share URL", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const c = client({ role: "host" });
+    const vm = new WaitingRoomViewModel(c.manager, { clipboard: { writeText } });
+    render(LobbyScreenProvider, { vm });
+    expect(screen.getByText("LAN")).toBeInTheDocument();
+    expect(screen.queryByText("Online")).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledWith(vm.shareUrl);
+  });
+
+  it("shows the online badge for a public origin", () => {
+    const c = client({ role: "host" });
+    const vm = new WaitingRoomViewModel(c.manager, {
+      location: () => ({ origin: "https://abcd-xyz.trycloudflare.com", pathname: "/" }),
+    });
+    render(LobbyScreenProvider, { vm });
+    expect(screen.getByText("Online")).toBeInTheDocument();
+    expect(screen.queryByText("LAN")).not.toBeInTheDocument();
+  });
+});

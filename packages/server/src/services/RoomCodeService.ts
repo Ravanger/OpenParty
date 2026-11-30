@@ -8,20 +8,28 @@ export class RoomCodeService {
   private codeToRoomId: Map<string, string> = new Map();
   private roomIdToCode: Map<string, string> = new Map();
   private readonly randomIndex: (max: number) => number;
+  private readonly length: number;
 
   /**
    * @param randomIndex uniform index in `[0, max)` for each code letter; defaults to
    * `crypto.randomInt` from `node:crypto` (unbiased CSPRNG).
    */
-  constructor(randomIndex: (max: number) => number = (max) => randomInt(0, max)) {
+  constructor(
+    randomIndex: (max: number) => number = (max) => randomInt(0, max),
+    length: number = ROOM_CODE_LENGTH,
+  ) {
+    if (!Number.isInteger(length) || length < 1) {
+      throw new Error(`RoomCodeService: length must be a positive whole number, got ${length}`);
+    }
     this.randomIndex = randomIndex;
+    this.length = length;
   }
 
   /** Returns an unused random code without registering it; throws after repeated collisions. */
   generateCode(): string {
     for (let attempt = 0; attempt < MAX_ATTEMPTS; ++attempt) {
       let code = "";
-      for (let i = 0; i < ROOM_CODE_LENGTH; ++i) {
+      for (let i = 0; i < this.length; ++i) {
         code += ROOM_CODE_ALPHABET[this.randomIndex(ROOM_CODE_ALPHABET.length)];
       }
       if (!this.codeToRoomId.has(code)) return code;

@@ -4,9 +4,17 @@ import { RoomCodeService } from "./services/RoomCodeService.js";
 export interface StartPorts {
   /** Defaults to `PORT` or 2567. */
   port?: number;
+  /**
+   * Directory of a built client to serve on the game port, alongside the code API. When set, the
+   * game port is the only listener: no separate API port is bound and `apiPort` is not used.
+   * Defaults to `STATIC_DIR`.
+   */
+  staticDir?: string;
   /** Code-resolution HTTP API. Defaults to `API_PORT` or 3001. */
   apiPort?: number;
   roomCodeService?: RoomCodeService;
+  /** Letters in a freshly generated room code; defaults to the LAN default (4). */
+  roomCodeLength?: number;
   /** Interface the code API binds; loopback when omitted. */
   host?: string;
   /** Origins allowed to read the code API; loopback only when omitted. */
@@ -63,6 +71,11 @@ export function resolveBindOptions(
   };
 }
 
+/** `STATIC_DIR` from the environment: a directory to serve, or undefined (or empty) when unset. */
+export function staticDirFrom(raw: string | undefined): string | undefined {
+  return raw === undefined || raw === "" ? undefined : raw;
+}
+
 /** Fills in the ports, the bind interface and the shared room-code service for `startServer`. */
 export function resolveStartOptions(
   options: StartPorts,
@@ -74,11 +87,20 @@ export function resolveStartOptions(
   host?: string;
   allowedOrigins?: string[] | "*";
   trustProxy?: boolean;
+  staticDir?: string;
 } {
+  const staticDir = options.staticDir ?? staticDirFrom(env.STATIC_DIR);
+  const port = options.port ?? portFrom("PORT", env.PORT, 2567);
   return {
     ...resolveBindOptions(options, env),
-    port: options.port ?? portFrom("PORT", env.PORT, 2567),
-    apiPort: options.apiPort ?? portFrom("API_PORT", env.API_PORT, 3001),
-    roomCodeService: options.roomCodeService ?? new RoomCodeService(),
+    port,
+    // In single-origin mode the game port serves everything; the handle reports it for both.
+    apiPort:
+      staticDir !== undefined
+        ? port
+        : (options.apiPort ?? portFrom("API_PORT", env.API_PORT, 3001)),
+    roomCodeService:
+      options.roomCodeService ?? new RoomCodeService(undefined, options.roomCodeLength),
+    ...(staticDir !== undefined ? { staticDir } : {}),
   };
 }

@@ -3,11 +3,13 @@ import { matchMaker, type Room, type Server } from "@colyseus/core";
 import { type Room as ClientRoom, ColyseusSDK } from "@colyseus/sdk";
 import { noopLogger } from "@openparty/core";
 import { PROTOCOL_VERSION } from "@openparty/shared";
+import { buildApiEntry } from "../apiEntry.js";
 import { bootGameServer } from "../bootGameServer.js";
-import type { GameServerOptions } from "../createGameServer.js";
+import type { ExpressApp, GameServerOptions } from "../createGameServer.js";
 import { serveApi as serveApiOnNode } from "../node.js";
 import { closeHttpServer, freePort } from "../probe.js";
 import { RoomCodeService } from "../services/RoomCodeService.js";
+import { mountStaticAndApi } from "../staticHandler.js";
 
 /** Record every message of `type` a client room receives. */
 export function collectMessages(client: ClientRoom, type: string): unknown[] {
@@ -121,16 +123,22 @@ export class TestServer {
   }
 }
 
-/** Boot a server for `options.games` with no transport override. Defaults are short so tests stay fast. Only one may be live per process. */
+/**
+ * Boot a server for `options.games` with no transport override. Defaults are short so tests stay fast.
+ * When `staticDir` is given, the game port serves the built client and the code API too
+ * (single-origin mode: one port, no separate API listener). Only one may be live per process.
+ */
 export async function bootTestServer(
-  options: Omit<GameServerOptions, "transport">,
+  options: Omit<GameServerOptions, "transport"> & { staticDir?: string },
 ): Promise<TestServer> {
   if (liveTestServers.size > 0) {
     throw new Error(
       "bootTestServer: only one test server may be live per process; call shutdown() first",
     );
   }
-  const roomCodeService = options.roomCodeService ?? new RoomCodeService();
+  const { staticDir, ...rest } = options;
+  const roomCodeService =
+    options.roomCodeService ?? new RoomCodeService(undefined, options.roomCodeLength);
   const port = await freePort();
   const server = await bootGameServer(
     {
@@ -138,10 +146,23 @@ export async function bootTestServer(
       emptyRoomGraceMs: 30_000,
       greet: false,
       gracefullyShutdown: false,
-      ...options,
+      // Suites make many connections from one address; keep the production throttle from tripping,
+      // and let the caller narrow it (address-limit tests do exactly that).
+      rateLimits: { join: { rate: 100, burst: 1000 }, ...options.rateLimits },
+      ...rest,
       roomCodeService,
       // Silent under test unless the suite opts in with its own logger.
       logger: options.logger ?? noopLogger,
+      ...(staticDir !== undefined
+        ? {
+            express: (app: ExpressApp) =>
+              mountStaticAndApi(
+                app,
+                buildApiEntry({ ...rest, roomCodeService }, process.env).handler,
+                staticDir,
+              ),
+          }
+        : {}),
     },
     port,
   );

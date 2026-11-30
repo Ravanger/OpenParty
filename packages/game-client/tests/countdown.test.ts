@@ -1,7 +1,9 @@
+import { BaseGameState } from "@openparty/shared/schema";
 import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Countdown, isUrgent, URGENT_SECONDS } from "../src/countdown.svelte.js";
 import { ServerClock } from "../src/serverClock.js";
+import { StubRoom } from "../src/testing.js";
 import { observe } from "./observe.svelte.js";
 
 describe("Countdown", () => {
@@ -176,6 +178,45 @@ describe("Countdown", () => {
     expect(countdown.secondsLeft).toBe(0);
     serverNow = 1_000_000;
     expect(countdown.secondsLeft).toBe(60);
+  });
+});
+
+describe("Countdown with a stale reading", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("stays within one displayed second of the true remaining time with a 150 ms-old reading", () => {
+    vi.setSystemTime(1_000_000);
+    const room = new StubRoom(new BaseGameState());
+    room.pingRttMs = 300; // a 300 ms RTT link, measured on join
+    const clock = new ServerClock();
+    clock.attach(room);
+    const countdown = new Countdown(
+      () => 1_059_900,
+      () => 999_850, // serverNow 150 ms old, carried by the state
+      undefined,
+      () => 0,
+      clock,
+    );
+    const trueRemaining = (1_059_900 - 1_000_000) / 1000;
+    expect(Math.abs(countdown.secondsLeft - trueRemaining)).toBeLessThanOrEqual(1);
+  });
+
+  it("stays within one displayed second of the true remaining time with a 300 ms-old reading", () => {
+    vi.setSystemTime(1_000_000);
+    const room = new StubRoom(new BaseGameState());
+    room.pingRttMs = 600; // a 600 ms RTT link, measured on join
+    const clock = new ServerClock();
+    clock.attach(room);
+    const countdown = new Countdown(
+      () => 1_059_900,
+      () => 999_700, // serverNow 300 ms old, carried by the state
+      undefined,
+      () => 0,
+      clock,
+    );
+    const trueRemaining = (1_059_900 - 1_000_000) / 1000;
+    expect(Math.abs(countdown.secondsLeft - trueRemaining)).toBeLessThanOrEqual(1);
   });
 });
 

@@ -5,6 +5,35 @@ import type { BaseGameState } from "@openparty/shared/schema";
 import { NameField } from "./NameField.svelte.js";
 import { getStrings } from "./strings.js";
 
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "localhost.localdomain"]);
+
+/**
+ * True when an origin names a public address — anything that is not loopback, private-range
+ * (RFC 1918, link-local) or a `.local` hostname. An unparseable origin is not public.
+ */
+const isPublicOrigin = (origin: string): boolean => {
+  let hostname: string;
+  try {
+    hostname = new URL(origin).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (hostname === "") return false;
+  hostname = hostname.replace(/^\[|\]$/g, "");
+  if (hostname === "::1" || LOOPBACK_HOSTNAMES.has(hostname)) return false;
+  if (hostname.endsWith(".local")) return false;
+  const parts = hostname.split(".");
+  if (parts.length === 4 && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)) {
+    const a = Number(parts[0]);
+    const b = Number(parts[1]);
+    if (a === 127 || a === 10) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 169 && b === 254) return false;
+  }
+  return true;
+};
+
 /** A seat as the waiting room lists it. */
 export interface LobbyPlayer {
   id: string;
@@ -29,12 +58,15 @@ export class WaitingRoomViewModel<TState extends BaseGameState> {
   kickCandidate = $state<string | undefined>(undefined);
   /** The outcome of the last room-code copy; `"copied"` returns to `"idle"` after 2000 ms, `"failed"` stays until the next attempt. */
   copyState = $state<"idle" | "copied" | "failed">("idle");
+  /** The outcome of the last share-link copy; same timing rules as `copyState`. */
+  linkCopyState = $state<"idle" | "copied" | "failed">("idle");
   readonly nameField: NameField<TState>;
   /** Decided once, so the name card does not jump away while its owner is typing. */
   readonly nameFirst: boolean;
   private readonly location: () => { origin: string; pathname: string };
   private readonly clipboard: { writeText(text: string): Promise<void> };
   private copyResetTimer: ReturnType<typeof setTimeout> | undefined;
+  private linkCopyResetTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
    * @param manager The connection this lobby belongs to.
@@ -137,6 +169,11 @@ export class WaitingRoomViewModel<TState extends BaseGameState> {
     return joinUrl(`${origin}${pathname}`, this.roomCode);
   }
 
+  /** True when the page is served from a public address; false for loopback, private-range and `.local` origins. */
+  get isOnline(): boolean {
+    return isPublicOrigin(this.location().origin);
+  }
+
   /** True for the host and any seat other than their own. */
   canKick(player: LobbyPlayer): boolean {
     return this.isHost && !player.isMe;
@@ -198,10 +235,36 @@ export class WaitingRoomViewModel<TState extends BaseGameState> {
     return "";
   }
 
-  /** Cancels the name field's pending rename and the pending copy-status reset. */
+  /** Copies the share URL to the clipboard and reports the outcome in `linkCopyState`; a denied or missing clipboard marks it failed. */
+  async copyLink(): Promise<void> {
+    try {
+      await this.clipboard.writeText(this.shareUrl);
+      if (this.linkCopyResetTimer !== undefined) clearTimeout(this.linkCopyResetTimer);
+      this.linkCopyResetTimer = setTimeout(() => {
+        this.linkCopyResetTimer = undefined;
+        // A failed copy in the meantime must not be cleared by an older success.
+        if (this.linkCopyState === "copied") this.linkCopyState = "idle";
+      }, 2000);
+      this.linkCopyState = "copied";
+    } catch {
+      // Clipboard access can be denied or unavailable on insecure origins; the link is on screen anyway.
+      this.linkCopyState = "failed";
+    }
+  }
+
+  /** What the link copy status line shows: empty while idle, else the table's copied or failed text. */
+  get linkCopyStatusText(): string {
+    if (this.linkCopyState === "copied") return getStrings().codeCopied;
+    if (this.linkCopyState === "failed") return getStrings().linkCopyFailed;
+    return "";
+  }
+
+  /** Cancels the name field's pending rename and the pending copy-status resets. */
   destroy(): void {
     if (this.copyResetTimer !== undefined) clearTimeout(this.copyResetTimer);
     this.copyResetTimer = undefined;
+    if (this.linkCopyResetTimer !== undefined) clearTimeout(this.linkCopyResetTimer);
+    this.linkCopyResetTimer = undefined;
     this.nameField.destroy();
   }
 }

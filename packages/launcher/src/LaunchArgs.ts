@@ -1,5 +1,6 @@
 import { between, type Parsed } from "@openparty/client-utils";
 import type { BaseGameState } from "@openparty/shared/schema";
+import { knownPublicUrlProviders } from "./providers/index.js";
 import type { LaunchConfig } from "./types.js";
 
 const MODES = ["dev", "host", "prod"] as const;
@@ -16,11 +17,15 @@ export interface LaunchArgs {
   demo?: number;
   /** How well the bots play, 0..1, when `--bot-skill` was given; omitted keeps the bots' default of 0.5. */
   skill?: number;
+  /** Present when `--online` was given: `true` for the default provider, or the provider's name. */
+  online?: true | string;
 }
 
 const DEFAULT_BOTS = 3;
 const DEFAULT_DEMO = 3;
 const COMBINED = "--demo and --bots cannot be combined: --demo opens its own watch-only room.";
+const ONLINE_MODE =
+  "--online is only supported with prod mode (built, single-origin); drop dev/host or use prod";
 
 const isMode = (value: string): value is LaunchMode => MODES.some((mode) => mode === value);
 
@@ -31,7 +36,7 @@ const usageOf = <TState extends BaseGameState>(config: LaunchConfig<TState>): st
   ];
   const extra = options.length > 0 ? ` [${options.join(" | ")}]` : "";
   const skill = config.bots !== undefined || config.demo !== undefined ? " [--bot-skill=0..1]" : "";
-  return `Usage: launch [dev|host|prod] [--no-browser]${extra}${skill}`;
+  return `Usage: launch [dev|host|prod] [--no-browser] [--online[=provider]]${extra}${skill}`;
 };
 
 const isFlag = (flag: string, name: string): boolean =>
@@ -39,7 +44,7 @@ const isFlag = (flag: string, name: string): boolean =>
 
 const countOf = (flag: string, fallback: number): number => Number(flag.split("=")[1] ?? fallback);
 
-/** Parses `[dev|host|prod] [--no-browser] [--bots[=N] | --demo[=N]] [--bot-skill=<0..1>]`; the options a game does not support are refused. */
+/** Parses `[dev|host|prod] [--no-browser] [--online[=provider]] [--bots[=N] | --demo[=N]] [--bot-skill=<0..1>]`; the options a game does not support are refused. */
 export const parseLaunchArgs = <TState extends BaseGameState>(
   argv: string[],
   config: LaunchConfig<TState>,
@@ -51,13 +56,42 @@ export const parseLaunchArgs = <TState extends BaseGameState>(
   const botsFlag = flags.find((flag) => isFlag(flag, "--bots"));
   const demoFlag = flags.find((flag) => isFlag(flag, "--demo"));
   const skillFlag = flags.find((flag) => isFlag(flag, "--bot-skill"));
+  const onlineFlag = flags.find((flag) => isFlag(flag, "--online"));
   const unknown = flags.filter(
     (flag) =>
-      flag !== "--no-browser" && flag !== botsFlag && flag !== demoFlag && flag !== skillFlag,
+      flag !== "--no-browser" &&
+      flag !== botsFlag &&
+      flag !== demoFlag &&
+      flag !== skillFlag &&
+      flag !== onlineFlag,
   );
   if (!isMode(mode) || positional.length > 1 || unknown.length > 0) return fail;
 
-  const result: LaunchArgs = { mode, openBrowser: !flags.includes("--no-browser") };
+  const knownProviders = [
+    ...knownPublicUrlProviders(),
+    ...(config.publicUrlProvider !== undefined ? [config.publicUrlProvider.name] : []),
+  ];
+  let online: true | string | undefined;
+  if (onlineFlag !== undefined) {
+    const raw = onlineFlag.split("=")[1];
+    if (raw === undefined || raw.trim() === "") {
+      online = true;
+    } else if (!knownProviders.includes(raw)) {
+      return { ok: false, error: `Unknown provider "${raw}". Known: ${knownProviders.join(", ")}` };
+    } else {
+      online = raw;
+    }
+  }
+  if (online !== undefined && positional.length > 0 && mode !== "prod") {
+    return { ok: false, error: ONLINE_MODE };
+  }
+  const effectiveMode: LaunchMode = online !== undefined ? "prod" : mode;
+
+  const result: LaunchArgs = {
+    mode: effectiveMode,
+    openBrowser: !flags.includes("--no-browser"),
+    ...(online !== undefined ? { online } : {}),
+  };
   if (botsFlag !== undefined) {
     if (!config.bots) return fail;
     const count = countOf(botsFlag, config.bots.default ?? DEFAULT_BOTS);
