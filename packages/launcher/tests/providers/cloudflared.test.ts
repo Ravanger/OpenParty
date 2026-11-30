@@ -219,6 +219,22 @@ describe("CloudflaredProvider download", () => {
     expect(spawnCalls.some((args) => args.includes("tar"))).toBe(false);
   });
 
+  it("refuses with a readable error when the asset download fails", async () => {
+    const bytes = Buffer.from("fake-linux-binary");
+    const meta = releaseMeta("2026.11.2", [
+      { name: "cloudflared-linux-amd64", digest: `sha256:${sha256(bytes)}` },
+    ]);
+    const fetchFn = vi.fn(fetchReturning({ meta }, {}));
+    const provider = new CloudflaredProvider({
+      ...defaultOptions(),
+      fetchFn: fetchFn as never,
+      spawnFn: vi.fn(() => fakeChild() as never) as never,
+    });
+    await expect(provider.start(3000)).rejects.toThrow(
+      /Could not download the cloudflared asset \(HTTP 404\)/,
+    );
+  });
+
   it("aborts a digest mismatch, deletes the file and never runs it", async () => {
     const bytes = Buffer.from("fake-linux-binary");
     const meta = releaseMeta("2026.11.2", [
@@ -341,9 +357,9 @@ describe("CloudflaredProvider download", () => {
       expect(tarSpawned).toBe(true);
     });
     tarChild.emit("exit", 0);
-    tunnelChild.stdout.push("2026-11-28T10:00:00Z INF | https://example.com |\n");
+    tunnelChild.stdout.push("2026-11-28T10:00:00Z INF | https://tarball-url.trycloudflare.com |\n");
     const handle = await handlePromise;
-    expect(handle.url).toBe("https://example.com");
+    expect(handle.url).toBe("https://tarball-url.trycloudflare.com");
     expect(fake.chmods).toEqual([
       { path: "/cache/partygame/cloudflared/2026.11.2/cloudflared", mode: 0o755 },
     ]);
@@ -403,6 +419,26 @@ describe("CloudflaredProvider download", () => {
       { path: "/cache/partygame/cloudflared/2026.11.2/cloudflared.exe", data: bytes },
     ]);
     expect(fake.chmods).toEqual([]);
+  });
+});
+
+describe("CloudflaredProvider URL parsing", () => {
+  it("ignores a docs URL printed before the tunnel URL", async () => {
+    const tunnelChild = fakeChild();
+    const spawnFn = vi.fn(() => tunnelChild as never);
+    const provider = new CloudflaredProvider({
+      ...defaultOptions(),
+      pathEnv: "/bin",
+      fs: fakeFs((path) => path === "/bin/cloudflared").fs,
+      spawnFn: spawnFn as never,
+    });
+    const handlePromise = provider.start(3000);
+    await vi.waitFor(() => expect(spawnFn).toHaveBeenCalled());
+    tunnelChild.stdout.push(
+      "docs https://example.com/docs\n2026-11-28T10:00:00Z INF | https://real-tunnel.trycloudflare.com |\n",
+    );
+    const handle = await handlePromise;
+    expect(handle.url).toBe("https://real-tunnel.trycloudflare.com");
   });
 });
 

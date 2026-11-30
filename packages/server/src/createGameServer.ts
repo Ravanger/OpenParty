@@ -11,6 +11,7 @@ import { jsonLineLogger } from "./logger.js";
 import {
   RateLimiter,
   type RateLimits,
+  type ResolvedRateLimits,
   resolveRateLimits,
   type TokenBucket,
 } from "./RateLimiter.js";
@@ -245,6 +246,35 @@ export function warnRateLimit(key: string, logger?: Logger): void {
   console.warn(`[rate-limit] ${key} is over its limit`);
 }
 
+/**
+ * The per-address connect throttle for the WebSocket handshake: the `join` bucket over the resolved
+ * `mode`, reporting through `logger` in observe mode (refusing in enforce mode). Both transport
+ * paths build it through this factory, so the Bun entry's custom transport cannot drift from the
+ * default one. A shared `rateLimiter` is honored (the default transport reuses the room's action
+ * limiter); otherwise a fresh one is built.
+ */
+export function buildJoinThrottle(options: {
+  rateLimits: ResolvedRateLimits;
+  logger: Logger;
+  trustProxy: boolean;
+  /** The limiter to share with other buckets; a fresh one when omitted. */
+  rateLimiter?: RateLimiter;
+}): BeforeUpgradeHandler {
+  const limiter =
+    options.rateLimiter ??
+    new RateLimiter({
+      mode: options.rateLimits.mode,
+      ...(options.rateLimits.mode === "observe"
+        ? { onObserve: (key) => warnRateLimit(key, options.logger) }
+        : {}),
+    });
+  return createJoinThrottle({
+    rateLimiter: limiter,
+    bucket: options.rateLimits.join,
+    trustProxy: options.trustProxy,
+  });
+}
+
 /** The limiter and resolved bucket the HTTP entries use to throttle `/api/resolve-code`. */
 export function createResolveCodeThrottle(
   rateLimits?: RateLimits,
@@ -289,11 +319,7 @@ export function createGameServer(options: GameServerOptions): GameColyseusServer
     maxPayload: options.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD_BYTES,
     // The per-address connect throttle wraps the default transport; a caller-supplied transport
     // must pass `beforeUpgrade` itself (the Bun entry does).
-    beforeUpgrade: createJoinThrottle({
-      rateLimiter,
-      bucket: rateLimits.join,
-      trustProxy,
-    }),
+    beforeUpgrade: buildJoinThrottle({ rateLimits, logger, trustProxy, rateLimiter }),
   };
   const express = options.express !== undefined ? { express: options.express } : {};
   const server = new GameColyseusServer(

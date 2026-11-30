@@ -186,3 +186,51 @@ describe("TailscaleFunnelProvider with default options", () => {
     }
   });
 });
+
+describe("TailscaleFunnelProvider URL parsing", () => {
+  it("ignores a docs URL printed before the tunnel URL", async () => {
+    const tunnelChild = fakeChild();
+    const spawnFn = vi.fn(() => tunnelChild as never);
+    const provider = new TailscaleFunnelProvider({
+      ...defaultOptions(),
+      spawnFn: spawnFn as never,
+    });
+    const handlePromise = provider.start(3000);
+    await vi.waitFor(() => expect(spawnFn).toHaveBeenCalled());
+    tunnelChild.stdout.push(
+      "docs https://example.com/docs\nAvailable on the internet:\nhttps://win.pango-lin.ts.net\n",
+    );
+    const handle = await handlePromise;
+    expect(handle.url).toBe("https://win.pango-lin.ts.net");
+  });
+});
+
+describe("TailscaleFunnelProvider on Windows", () => {
+  it("looks for tailscale.exe when the platform is win32", async () => {
+    const tunnelChild = fakeChild();
+    const spawnFn = vi.fn(() => tunnelChild as never);
+    const provider = new TailscaleFunnelProvider({
+      ...defaultOptions(),
+      platform: "win32",
+      fs: fakeFs((path) => path === "/usr/bin/tailscale.exe").fs,
+      spawnFn: spawnFn as never,
+    });
+    const handlePromise = provider.start(3000);
+    await vi.waitFor(() => expect(spawnFn).toHaveBeenCalled());
+    tunnelChild.stdout.push("https://win.pango-lin.ts.net\n");
+    const handle = await handlePromise;
+    expect(handle.url).toBe("https://win.pango-lin.ts.net");
+  });
+
+  it("refuses when only the bare tailscale name exists on Windows", async () => {
+    const spawnFn = vi.fn();
+    const provider = new TailscaleFunnelProvider({
+      ...defaultOptions(),
+      platform: "win32",
+      fs: fakeFs((path) => path === "/usr/bin/tailscale").fs,
+      spawnFn: spawnFn as never,
+    });
+    await expect(provider.start(3000)).rejects.toThrow(/tailscale is not on PATH/);
+    expect(spawnFn).not.toHaveBeenCalled();
+  });
+});

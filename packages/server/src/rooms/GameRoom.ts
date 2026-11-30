@@ -188,13 +188,6 @@ export class GameRoom extends Room<{ state: BaseGameState }> {
   private create(options: Record<string, unknown>): void {
     const { definition, stateClass, roomCodeService } = this.config;
     this.creatorAddress = this.parseCreatorAddress(options);
-    if (this.creatorAddress !== undefined) {
-      const tracker = this.config.addressRooms;
-      if (tracker !== undefined && !tracker.tryEnter(this.creatorAddress)) {
-        throw this.closeWith(CLOSE_CODES.ADDRESS_LIMIT);
-      }
-      this.trackerEntered = true;
-    }
     if (roomCodeService.size >= this.config.maxRooms) throw this.closeWith(CLOSE_CODES.SERVER_FULL);
     const roomOptions = RoomOptionsSchema.safeParse(options);
     if (!roomOptions.success) throw this.invalidOptions("create", roomOptions.error);
@@ -271,9 +264,18 @@ export class GameRoom extends Room<{ state: BaseGameState }> {
     this.router = router;
     this.names = names;
 
-    const code = roomCodeService.generateAndRegister(this.roomId);
-
+    // Take the address slot only once the room is about to be created, so a create that never
+    // gets that far leaves no slot behind. A failure anywhere inside the try releases both.
+    let code: string | undefined;
     try {
+      if (this.creatorAddress !== undefined) {
+        const tracker = this.config.addressRooms;
+        if (tracker !== undefined && !tracker.tryEnter(this.creatorAddress)) {
+          throw this.closeWith(CLOSE_CODES.ADDRESS_LIMIT);
+        }
+        this.trackerEntered = true;
+      }
+      code = roomCodeService.generateAndRegister(this.roomId);
       const state = new stateClass();
       state.minPlayers = definition.minPlayers;
       state.maxPlayers = definition.maxPlayers;
@@ -299,7 +301,11 @@ export class GameRoom extends Room<{ state: BaseGameState }> {
       this.onMessage(ClientMessage.EXPORT_REPLAY, (client) => this.router.exportReplay(client));
       this.logLine("info", "room.created");
     } catch (error) {
-      roomCodeService.unregister(code);
+      if (code !== undefined) roomCodeService.unregister(code);
+      if (this.trackerEntered && this.creatorAddress !== undefined) {
+        this.config.addressRooms?.leave(this.creatorAddress);
+        this.trackerEntered = false;
+      }
       throw error;
     }
   }

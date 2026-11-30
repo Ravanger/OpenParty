@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RoomCodeService } from "../src/services/RoomCodeService.js";
 import type { TestServer } from "../src/testing/index.js";
 import { bootTestServer, waitUntil } from "../src/testing/index.js";
+import { BUZZER_PUBLIC_FIELDS, BuzzerGame, BuzzerState } from "./fixtures/buzzer.js";
 import { bootBuzzer, lockedStateOf, pid, sleep, stateOf } from "./support.js";
 
 let t: TestServer | undefined;
@@ -159,6 +160,40 @@ describe("GameRoom disposal", () => {
     });
     await waitUntil(() => !alive(room.roomId), "disposed");
     expect(t.roomCodeService.resolve(code)).toBeUndefined();
+  });
+
+  it("releases the address slot when the setup fails after the slot is taken", async () => {
+    const ThrowingGame = defineGame<BaseGameState, Record<string, never>, Record<string, never>>({
+      name: "ThrowingB",
+      version: "1",
+      minPlayers: 1,
+      maxPlayers: 2,
+      startPhase: "Play",
+      createPrivateState: () => {
+        throw new Error("boom");
+      },
+      phases: { Play: {} },
+    });
+    t = await bootBuzzer({
+      games: [
+        {
+          roomName: "buzzer",
+          definition: BuzzerGame,
+          stateClass: BuzzerState,
+          publicFields: BUZZER_PUBLIC_FIELDS,
+        },
+        { roomName: "throwing", definition: ThrowingGame, stateClass: BaseGameState },
+      ],
+      maxRoomsPerAddress: 1,
+    });
+    // The slot is taken inside the failing create, then the failure path releases it:
+    await expect(
+      t.createRoom("throwing", { __frameworkAddress__: "198.51.100.10" }),
+    ).rejects.toThrow();
+    // A valid create from the same address is admitted, with the buzzer installed.
+    const valid = await t.createRoom("buzzer", { __frameworkAddress__: "198.51.100.10" });
+    expect(valid).toBeDefined();
+    expect(t.roomCodeService.size).toBe(1);
   });
 });
 

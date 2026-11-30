@@ -191,3 +191,49 @@ describe("LocalhostRunProvider with default options", () => {
     }
   });
 });
+
+describe("LocalhostRunProvider URL parsing", () => {
+  it("ignores a docs URL printed before the tunnel URL", async () => {
+    const tunnelChild = fakeChild();
+    const spawnFn = vi.fn(() => tunnelChild as never);
+    const provider = new LocalhostRunProvider({
+      ...defaultOptions(),
+      spawnFn: spawnFn as never,
+    });
+    const handlePromise = provider.start(3000);
+    await vi.waitFor(() => expect(spawnFn).toHaveBeenCalled());
+    tunnelChild.stdout.push("docs https://example.com/docs\nsee https://real.app.lhr.life\n");
+    const handle = await handlePromise;
+    expect(handle.url).toBe("https://real.app.lhr.life");
+  });
+});
+
+describe("LocalhostRunProvider on Windows", () => {
+  it("looks for ssh.exe when the platform is win32", async () => {
+    const tunnelChild = fakeChild();
+    const spawnFn = vi.fn(() => tunnelChild as never);
+    const provider = new LocalhostRunProvider({
+      ...defaultOptions(),
+      platform: "win32",
+      fs: fakeFs((path) => path === "/usr/bin/ssh.exe").fs,
+      spawnFn: spawnFn as never,
+    });
+    const handlePromise = provider.start(3000);
+    await vi.waitFor(() => expect(spawnFn).toHaveBeenCalled());
+    tunnelChild.stdout.push("https://win.app.lhr.life\n");
+    const handle = await handlePromise;
+    expect(handle.url).toBe("https://win.app.lhr.life");
+  });
+
+  it("refuses when only the bare ssh name exists on Windows", async () => {
+    const spawnFn = vi.fn();
+    const provider = new LocalhostRunProvider({
+      ...defaultOptions(),
+      platform: "win32",
+      fs: fakeFs((path) => path === "/usr/bin/ssh").fs,
+      spawnFn: spawnFn as never,
+    });
+    await expect(provider.start(3000)).rejects.toThrow(/ssh is not on PATH/);
+    expect(spawnFn).not.toHaveBeenCalled();
+  });
+});

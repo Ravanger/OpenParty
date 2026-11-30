@@ -251,6 +251,11 @@ export class Launcher<TState extends BaseGameState> {
     }
   }
 
+  /** The URL guests should open right now: the live tunnel's URL, or the captured fallback when no tunnel is running. Resolves at show time so a tunnel restart mid-table cannot leave a stale link up. */
+  private currentUrl(fallback: string): string {
+    return this.tunnel?.url ?? fallback;
+  }
+
   private show(url: string, openBrowser: boolean): void {
     if (openBrowser) {
       this.log(`Opening ${url}`);
@@ -348,7 +353,7 @@ export class Launcher<TState extends BaseGameState> {
     this.log(`Room ${code}: bots join once you have entered your name`);
     const forUrl = (url: string) => joinUrl(`${url}/`, code);
     this.announce = { forUrl, openBrowser: browser };
-    this.show(forUrl(clientUrl), browser);
+    this.show(forUrl(this.currentUrl(clientUrl)), browser);
     for (const bot of await table.seatBots({ count })) this.log(`${bot.name} joined ${code}`);
   }
 
@@ -365,7 +370,7 @@ export class Launcher<TState extends BaseGameState> {
     this.log(`Demo room ${code}: watch-only, ${count + 1} bots play one game`);
     const forUrl = (url: string) => tvUrl(`${url}/`, code);
     this.announce = { forUrl, openBrowser: browser };
-    this.show(forUrl(clientUrl), browser);
+    this.show(forUrl(this.currentUrl(clientUrl)), browser);
     await table.seatBots();
     await table.finished();
     this.log("Demo finished; Ctrl+C to exit");

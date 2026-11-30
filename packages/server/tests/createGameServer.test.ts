@@ -6,6 +6,7 @@ import { CLOSE_CODES, RoomCodeSchema } from "@openparty/shared";
 import { BaseGameState } from "@openparty/shared/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  buildJoinThrottle,
   createGameServer,
   createResolveCodeThrottle,
   DEFAULT_MAX_PAYLOAD_BYTES,
@@ -227,6 +228,56 @@ describe("rate limits", () => {
     expect(observed.limiter.take("5.6.7.8", observed.bucket)).toBe(true);
     expect(observed.limiter.take("5.6.7.8", observed.bucket)).toBe(true); // observed, not refused
     expect(lines).toEqual([{ event: "rate.limit", fields: { key: "5.6.7.8" } }]);
+  });
+});
+
+describe("buildJoinThrottle", () => {
+  it("builds an enforce-mode throttle that refuses over-limit addresses", async () => {
+    const handler = buildJoinThrottle({
+      rateLimits: resolveRateLimits({ join: { rate: 0.01, burst: 1 } }),
+      logger: noopLogger,
+      trustProxy: false,
+    });
+    const context = (ip: string) => ({ headers: new Headers(), ip });
+    expect(await handler(new Request("http://127.0.0.1/"), context("1.2.3.4"))).toBeUndefined();
+    const refused = await handler(new Request("http://127.0.0.1/"), context("1.2.3.4"));
+    expect(refused).toBeInstanceOf(Response);
+    expect((refused as Response).status).toBe(429);
+  });
+
+  it("observes through the resolved logger and lets connections through (the Bun wiring)", async () => {
+    const lines: Array<{ event: string; fields?: LogFields | undefined }> = [];
+    const logger: Logger = {
+      info: () => {},
+      warn: (event, fields) => {
+        lines.push({ event, fields });
+      },
+      error: () => {},
+    };
+    const handler = buildJoinThrottle({
+      rateLimits: resolveRateLimits({ join: { rate: 0.01, burst: 1 }, mode: "observe" }),
+      logger,
+      trustProxy: false,
+    });
+    const context = (ip: string) => ({ headers: new Headers(), ip });
+    expect(await handler(new Request("http://127.0.0.1/"), context("1.2.3.4"))).toBeUndefined();
+    expect(await handler(new Request("http://127.0.0.1/"), context("1.2.3.4"))).toBeUndefined();
+    expect(lines).toEqual([{ event: "rate.limit", fields: { key: "join:1.2.3.4" } }]);
+  });
+
+  it("honors a shared limiter for the bucket it does not own", async () => {
+    const { RateLimiter } = await import("../src/RateLimiter.js");
+    const shared = new RateLimiter();
+    const handler = buildJoinThrottle({
+      rateLimits: resolveRateLimits({ join: { rate: 0.01, burst: 1 } }),
+      logger: noopLogger,
+      trustProxy: false,
+      rateLimiter: shared,
+    });
+    const context = (ip: string) => ({ headers: new Headers(), ip });
+    expect(await handler(new Request("http://127.0.0.1/"), context("1.2.3.4"))).toBeUndefined();
+    // the shared limiter now holds the join bucket for this address
+    expect(shared.size).toBe(1);
   });
 });
 

@@ -3,14 +3,14 @@ import { BunWebSockets } from "@colyseus/bun-websockets";
 import { serve } from "bun";
 import { buildApiEntry } from "./apiEntry.js";
 import {
+  buildJoinThrottle,
   createGameServer,
   DEFAULT_MAX_PAYLOAD_BYTES,
   type ExpressApp,
   type GameServerOptions,
-  warnRateLimit,
 } from "./createGameServer.js";
-import { createJoinThrottle } from "./joinThrottle.js";
-import { RateLimiter, resolveRateLimits } from "./RateLimiter.js";
+import { jsonLineLogger } from "./logger.js";
+import { resolveRateLimits } from "./RateLimiter.js";
 import { resolveStartOptions, type StartPorts } from "./resolveStartOptions.js";
 import { mountStaticAndApi } from "./staticHandler.js";
 
@@ -32,12 +32,6 @@ export async function startServer(options: StartServerOptions) {
   // transport gets it inside createGameServer). It honors the same mode and logger as every other
   // rate limit, so observe mode reports and lets through instead of refusing.
   const rateLimits = resolveRateLimits(options.rateLimits);
-  const joinLimiter = new RateLimiter({
-    mode: rateLimits.mode,
-    ...(rateLimits.mode === "observe"
-      ? { onObserve: (key) => warnRateLimit(key, options.logger) }
-      : {}),
-  });
   const server = createGameServer({
     ...options,
     roomCodeService: resolved.roomCodeService,
@@ -46,9 +40,9 @@ export async function startServer(options: StartServerOptions) {
     transport: new BunWebSockets({
       path: "/",
       maxPayloadLength: options.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD_BYTES,
-      beforeUpgrade: createJoinThrottle({
-        rateLimiter: joinLimiter,
-        bucket: rateLimits.join,
+      beforeUpgrade: buildJoinThrottle({
+        rateLimits,
+        logger: options.logger ?? jsonLineLogger(),
         trustProxy: resolved.trustProxy === true,
       }),
     }),

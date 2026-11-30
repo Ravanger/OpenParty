@@ -1230,6 +1230,38 @@ describe("Launcher tunnel restart", () => {
   );
 
   it(
+    "shows the live tunnel URL when the tunnel restarts while the table is opening",
+    async () => {
+      const fake = restartableProvider();
+      const { dir, launcher } = await restartLauncher(fake.provider, {
+        bots: { kit, max: 3 },
+      });
+      try {
+        await launcher.start({ mode: "prod", openBrowser: true, bots: 1, online: true });
+        // The bots table is opening in the background right now; kill the tunnel mid-open.
+        // Whether the restart lands before or after the table registers, the last link shown
+        // must be built from the live tunnel, never from the captured original URL.
+        fake.provider.onEnded?.("cloudflared exited unexpectedly (code 3)");
+        await waitFor(
+          () => logs.some((line) => line.startsWith("Link changed:")),
+          "the restart",
+          10_000,
+        );
+        await waitFor(() => opened.length >= 2, "the re-printed join link", 10_000);
+        const last = new URL(opened[opened.length - 1] ?? "");
+        expect(last.origin).toBe("https://fake-tunnel-2.example.test");
+        const code = last.searchParams.get("code") ?? "";
+        expect(code).not.toBe("");
+        await launcher.stop();
+      } finally {
+        await launcher.stop();
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
     "re-prints the QR-linked join URL after a tunnel restart with --bots",
     async () => {
       const fake = restartableProvider();

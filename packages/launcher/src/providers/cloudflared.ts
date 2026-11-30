@@ -4,17 +4,15 @@ import { existsSync, promises as fsPromises } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
-import type { Readable } from "node:stream";
-import { exitReason } from "../kill.js";
-import { ProcessGroup } from "../ProcessGroup.js";
 import type { PublicUrlHandle, PublicUrlProvider } from "../PublicUrlProvider.js";
+import { runTunnel } from "./runTunnel.js";
 
 /** The release metadata URL the provider resolves the matching asset from. */
 const RELEASE_URL = "https://api.github.com/repos/cloudflare/cloudflared/releases/latest";
 const MANUAL_HINT =
   "Install cloudflared from https://github.com/cloudflare/cloudflared/releases (no account needed, Apache-2.0) or add it to PATH, then re-run with --online.";
 const TARBALL_SUFFIX = ".tgz";
-const URL_PATTERN = /https:\/\/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/;
+const URL_PATTERN = /https:\/\/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.trycloudflare\.com/;
 
 /** What the cloudflared provider needs from the filesystem, injectable for tests. */
 export interface CloudflaredFs {
@@ -193,9 +191,13 @@ export class CloudflaredProvider implements PublicUrlProvider {
         `cloudflared release metadata gives no SHA-256 digest for "${asset.name}"; refusing to run an unverified file. ${MANUAL_HINT}`,
       );
     }
-    const bytes = Buffer.from(
-      await (await this.options.fetchFn(asset.browser_download_url)).arrayBuffer(),
-    );
+    const assetResponse = await this.options.fetchFn(asset.browser_download_url);
+    if (!assetResponse.ok) {
+      throw new Error(
+        `Could not download the cloudflared asset (HTTP ${assetResponse.status}). ${MANUAL_HINT}`,
+      );
+    }
+    const bytes = Buffer.from(await assetResponse.arrayBuffer());
     const actual = createHash("sha256").update(bytes).digest("hex");
     const version = release.tag_name || "latest";
     const targetDir = join(this.options.cacheDir, version);
@@ -281,61 +283,15 @@ export class CloudflaredProvider implements PublicUrlProvider {
 
   /** Spawns the tunnel through a private ProcessGroup and resolves once it reports its public URL. */
   private startTunnel(binary: string, localPort: number): Promise<PublicUrlHandle> {
-    return new Promise<PublicUrlHandle>((resolve, reject) => {
-      const processes = new ProcessGroup(undefined, {
-        spawnFn: this.options.spawnFn,
-        platform: this.options.platform,
-      });
-      const child = processes.start(
-        "cloudflared",
-        [binary, "tunnel", "--url", `http://localhost:${localPort}`],
-        this.options.cacheDir,
-        {},
-        // The tunnel is supervised by the launcher, which restarts it: exits are not fatal.
-        { stdio: "pipe", fatal: false, onExit: (message) => this.onEnded?.(message) },
-      );
-      let settled = false;
-      const timer = setTimeout(() => {
-        finish(
-          new Error(
-            `cloudflared did not report a public URL within ${this.options.readyTimeoutMs / 1000}s`,
-          ),
-        );
-      }, this.options.readyTimeoutMs);
-      const finish = (error?: unknown, result?: PublicUrlHandle): void => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (error !== undefined) {
-          processes.stop();
-          reject(error);
-          return;
-        }
-        resolve(result as PublicUrlHandle);
-      };
-      const stdout = child.stdout as Readable | null | undefined;
-      if (stdout === null || stdout === undefined) {
-        finish(new Error("cloudflared started without a stdout stream to report its URL"));
-        return;
-      }
-      const lines = createInterface({ input: stdout });
-      lines.on("line", (line) => {
-        const match = URL_PATTERN.exec(line);
-        if (match) {
-          const url = match[0];
-          finish(undefined, { url, stop: () => processes.stop() });
-        }
-      });
-      child.on("exit", (code: number | null, signal: string | null) => {
-        finish(
-          new Error(
-            `cloudflared exited before reporting a public URL (${exitReason(code, signal as NodeJS.Signals | null)})`,
-          ),
-        );
-      });
-      child.on("error", (error: Error) => {
-        finish(new Error(`cloudflared could not start: ${error.message}`));
-      });
+    return runTunnel({
+      spawnFn: this.options.spawnFn,
+      platform: this.options.platform,
+      readyTimeoutMs: this.options.readyTimeoutMs,
+      label: "cloudflared",
+      command: [binary, "tunnel", "--url", `http://localhost:${localPort}`],
+      cwd: this.options.cacheDir,
+      urlPattern: URL_PATTERN,
+      onEnded: (message) => this.onEnded?.(message),
     });
   }
 }

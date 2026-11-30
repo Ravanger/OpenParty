@@ -170,6 +170,23 @@ describe("per-address room cap", () => {
     await expect(sdk.create("buzzer", createArgs(t, pid(3)))).rejects.toThrow();
   });
 
+  it("does not consume an address slot when a create fails validation", async () => {
+    t = await bootBuzzer({ maxRoomsPerAddress: 1 });
+    const sdk = sdkFor(t.endpoint, "198.51.100.10");
+    // A create that fails validation must not leave a slot behind: the next valid create
+    // from the same address is admitted.
+    await expect(
+      sdk.create("buzzer", {
+        playerId: pid(1),
+        seatSecret: t.seatSecretFor(pid(1)),
+        protocolVersion: 999,
+      }),
+    ).rejects.toThrow();
+    const r = await sdk.create("buzzer", createArgs(t, pid(2)));
+    expect(r).toBeDefined();
+    expect(t.roomCodeService.size).toBe(1);
+  });
+
   it("reports but does not refuse in observe mode", async () => {
     const lines: Array<{ event: string; fields?: { key?: string } | undefined }> = [];
     t = await bootBuzzer({
