@@ -59,7 +59,7 @@ on the same host name as the page, so no configuration is needed. In dev/host ma
 
 The room-code API binds to your own machine by default, so strangers cannot look up codes; for LAN play use `bun run launch <game> host`,
 which starts it on every interface and allows any origin (`HOST=0.0.0.0`, `ALLOWED_ORIGINS=*`). The game server (2567) is reachable from the LAN either way.
-For internet play, the online defaults are: `roomCodeLength: 6`, `minTextFilterLevel: "moderate"`, `trustProxy: true` and `ALLOWED_ORIGINS` set to your public origin only (never `*`) — passed as options to the game server and the API — with a TLS-terminating proxy in front. What the framework does and does not protect is listed in the [threat model](security/threat-model.md); see [Playing Over the Internet](#playing-over-the-internet).
+For internet play, the online defaults are: `roomCodeLength: 6`, `minTextFilterLevel: "moderate"`, `trustProxy: true` and `ALLOWED_ORIGINS` set to your public origin only (never `*`) — passed as options to the game server and the API — with a TLS-terminating proxy in front. **`--online` does not wire them today** (issue #317 deliberately left hardening defaults out of scope): the flag runs with the LAN-shaped server defaults, so an internet-facing deployment passes them itself. What the framework does and does not protect is listed in the [threat model](security/threat-model.md); see [Playing Over the Internet](#playing-over-the-internet).
 
 ### Finding your LAN IP
 

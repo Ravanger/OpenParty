@@ -180,13 +180,13 @@ What the framework does and does not protect, for game authors and maintainers. 
 
 **Threat.** An online server accepts connections from anyone the internet can reach; the LAN-shaped stance (loopback bind, `*` CORS is the launcher's host-mode choice, 4-letter codes) is no longer safe when the server is reachable from outside your network.
 
-**Today.** The framework provides server-side knobs; the launcher (`--online`, #317) consumes them.
+**Today.** The framework provides these server-side knobs. `--online` does **not** wire them — issue #317 deliberately left hardening defaults out of scope, so the flag runs with the LAN-shaped server defaults; an internet-facing deployment passes them to the server/API itself. Wiring them into the flag is a follow-up decision.
 - **`roomCodeLength`** (default 4, online default 6 ≈ 3.1e8 codes — `packages/server/src/createGameServer.ts`): a longer code raises the guessing cost of the resolve-code path. Guessing requires the lookup throttle to be defeated anyway; the code only buys a larger space, so share links through channels you trust.
 - **`minTextFilterLevel`** (default unset; the online default is `moderate` — same file): the effective filter level is the stricter of each game's own level and this floor, and when it is set without an explicit `textFilter` the server builds the default English filter (`createTextFilter` in `packages/content`), so names and chat are checked at the floored level.
 - **`trustProxy`** (default off; online default on — same file): keys the per-address connect throttle and per-address room cap on the last hop of `X-Forwarded-For` (what a trusted reverse proxy stamps) instead of the transport-resolved address. Leave it off for a direct server: a direct caller could then spoof the header, and the header-first resolution in the handshake context (see the limitation below) would split its bucket.
-- **`ALLOWED_ORIGINS`-only CORS** (entry option, `packages/server/src/api/createApiHandler.ts`; default loopback-only): the online default sets the allowed origin to the public URL only — never `*`. The launcher (#317) wires this.
+- **`ALLOWED_ORIGINS`-only CORS** (entry option, `packages/server/src/api/createApiHandler.ts`; default loopback-only): the online default sets the allowed origin to the public URL only — never `*` (an internet-facing deployment sets it; the flag does not).
 - **`maxRoomsPerAddress`** (default 5) and **`rateLimits.join`** (default 2/s, burst 30) bound one address's rooms and connections.
-- **The launcher flag itself is out of scope here** (#317 wires `roomCodeLength: 6`, `minTextFilterLevel: "moderate"`, `ALLOWED_ORIGINS` to the public URL and `trustProxy` on, on top of the single-origin layout from #316).
+- **The launcher flag itself is out of scope here** (#317 shipped `--online` with the single-origin layout from #316 but deliberately left the hardening-default wiring out of scope; `roomCodeLength: 6`, `minTextFilterLevel: "moderate"`, `ALLOWED_ORIGINS` set to the public URL and `trustProxy` on are the operator's choices, not what the flag sets today).
 - TLS is still out of scope: put a terminating proxy (or the tunnel) in front; the framework never serves plain HTTP from an Internet-facing bind by accident — bind to loopback and let the tunnel carry the public port.
 
 **Honest limits.**
