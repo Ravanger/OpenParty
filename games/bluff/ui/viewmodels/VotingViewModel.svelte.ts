@@ -6,6 +6,8 @@ import { finalRoundSuffix } from "./finalRoundSuffix.js";
 export interface ChoiceRow {
   id: string;
   text: string;
+  /** Letter badge (A, B, C …) so people can call out an option across the room. */
+  label: string;
   own: boolean;
   picked: boolean;
 }
@@ -32,9 +34,10 @@ export class VotingViewModel {
     const state = this.manager.state;
     if (state === undefined) return [];
     const mine = state.mine.get(this.manager.playerId);
-    return [...state.choices].map((choice) => ({
+    return [...state.choices].map((choice, index) => ({
       id: choice.id,
       text: choice.text,
+      label: String.fromCharCode(65 + index),
       own: choice.id === (mine?.myOptionId ?? ""),
       picked: choice.id === (mine?.myVote ?? ""),
     }));
