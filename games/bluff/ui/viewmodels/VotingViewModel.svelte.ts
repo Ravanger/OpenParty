@@ -1,6 +1,7 @@
 import { PhaseClock, roundLabel } from "@openparty/game-ui";
 import { ACTION } from "../../src/actionNames.js";
 import type { BluffManager } from "../manager.js";
+import { finalRoundSuffix } from "./finalRoundSuffix.js";
 
 export interface ChoiceRow {
   id: string;
@@ -23,7 +24,7 @@ export class VotingViewModel {
 
   get roundLabel(): string {
     const state = this.manager.state;
-    return roundLabel(state?.roundNumber ?? 0, state?.totalRounds ?? 0);
+    return `${roundLabel(state?.roundNumber ?? 0, state?.totalRounds ?? 0)}${finalRoundSuffix(state)}`;
   }
 
   /** The options in their shuffled order, with the private marks for the board. */

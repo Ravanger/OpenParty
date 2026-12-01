@@ -11,6 +11,10 @@ export const BluffOptionsSchema = z.object({
   contentRating: z.enum(["any", "family"]).default("any"),
   /** Top up a thin round with the prompt's own decoys so there are always three fakes. */
   houseDecoys: z.boolean().default(true),
+  /** Multiplier applied to every award in the final round (sudden-death rounds never get it). */
+  finalRoundMultiplier: z.number().int().min(1).max(3).default(2),
+  /** Flat bonus for the author of a perfect bluff (a fake every eligible voter picked). */
+  perfectBluffBonus: z.number().int().min(0).max(5).default(2),
 });
 
 export type BluffOptions = z.output<typeof BluffOptionsSchema>;

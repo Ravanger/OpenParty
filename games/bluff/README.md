@@ -9,12 +9,20 @@ Player and TV screens for every phase, a demo bot, and `server.ts`/`launch.ts` e
 - **Lobby** — the built-in lobby; the host starts with at least 3 players (max 8).
 - **Writing** (45 s) — a prompt is drawn from `content/prompts/` without replacement (the pool wraps when exhausted). Each player submits one fake answer; a fake equal to the truth or to another player's answer (case- and whitespace-insensitively) is rejected, and a fake the room's text filter refuses is rejected with `CONTENT_REJECTED`. The round moves on once everyone has submitted or the timer runs out.
 - **Voting** (30 s) — the truth and every submitted fake become anonymous, shuffled options. If nobody wrote a fake, the round skips Voting and Reveal and goes straight to the next round (or Results after the final one). Each option's authorship stays server-side; each player privately learns which option is theirs (`mine` view entry, `myOptionId`) so they cannot vote for their own fake, and their cast vote is kept in the same entry (`myVote`) so a reload shows the waiting state instead of the vote buttons. The round moves on once everyone has voted or the timer runs out.
-- **Reveal** (15 s) — the truth and every author are revealed, votes are counted. Points: **+2 for guessing the truth**, **+1 per vote that lands on your fake**.
+- **Reveal** (15 s) — the truth and every author are revealed, votes are counted. Points: **+2 for guessing the truth**, **+1 per vote that lands on your fake**, **+2 on top for a perfect bluff** (a fake chosen by every eligible voter — everyone but its author, who cannot pick their own fake — with at least three eligible voters, i.e. 4+ players). The final round is worth the `finalRoundMultiplier` you set — every award is multiplied (default x2; sudden-death rounds never get the multiplier). A player who guesses truth and fools someone gets both in one entry.
 - **Results** — final scoreboard; the host can play again.
 
 A departure mid-round prunes that player's data; a drop below 3 players ends the game back in the lobby. A dropped connection is not a departure.
 
-Options (host-tunable in the lobby): `rounds` (1–10, default 3), `writingSeconds` (10–300, default 45), `votingSeconds` (5–120, default 30), `revealSeconds` (1–60, default 15), `filterLevel` (`off`, `moderate` or `strict`, default `moderate`).
+Options (host-tunable in the lobby): `rounds` (1–10, default 3), `writingSeconds` (10–300, default 45), `votingSeconds` (5–120, default 30), `revealSeconds` (1–60, default 15), `filterLevel` (`off`, `moderate` or `strict`, default `moderate`), `contentRating` (`any` or `family`, default `any`), `houseDecoys` (default `true`), `finalRoundMultiplier` (1–3, default 2), `perfectBluffBonus` (0–5, default 2). Setting `finalRoundMultiplier` to 1 and `perfectBluffBonus` to 0 restores the old, flat game.
+
+Scoring table (per round, on the Reveal screen):
+
+| Award | Base | Multiplied in the final round |
+| --- | --- | --- |
+| Guessed the truth | +2 | × `finalRoundMultiplier` |
+| Voters caught in your fake | +1 per vote | × `finalRoundMultiplier` |
+| Perfect bluff (every eligible voter picked your fake, 3+ eligible voters) | +2 on top | × `finalRoundMultiplier` |
 
 `filterLevel` drives the room's text filter: fakes are checked through `textFilterMiddleware` (declared as `textFields: ["text"]` on `SUBMIT_FAKE`). At `moderate` slurs and profanity are refused; `strict` also refuses mild terms; `off` checks nothing. A refused fake is rejected with `CONTENT_REJECTED` and the fixed core message (`CLIENT_MESSAGES.CONTENT_REJECTED`), and each refusal increments the synced `rejectedTexts` counter, which resets when the room returns to the lobby.
 

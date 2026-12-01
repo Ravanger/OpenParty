@@ -192,7 +192,12 @@ export class Round {
     }
     state.truthRevealedId = priv.truthOptionId;
     state.results.clear();
-    for (const award of settleRound(priv.votes, priv.truthOptionId, priv.optionAuthor)) {
+    for (const award of settleRound(priv.votes, priv.truthOptionId, priv.optionAuthor, {
+      roundNumber: state.roundNumber,
+      totalRounds: state.totalRounds,
+      finalRoundMultiplier: this.ctx.options.finalRoundMultiplier,
+      perfectBluffBonus: this.ctx.options.perfectBluffBonus,
+    })) {
       awardPoints(priv.scores, award.playerId, award.points);
       state.results.push(
         Object.assign(new RevealEntry(), {
@@ -201,6 +206,7 @@ export class Round {
           roundPoints: award.points,
           fooledCount: award.fooledCount,
           guessedTruth: award.guessedTruth,
+          perfectBluff: award.perfectBluff,
         }),
       );
     }

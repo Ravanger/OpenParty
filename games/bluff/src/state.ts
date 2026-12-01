@@ -19,6 +19,7 @@ export const RevealEntry = schema(
     roundPoints: t.number().default(0),
     fooledCount: t.number().default(0),
     guessedTruth: t.boolean().default(false),
+    perfectBluff: t.boolean().default(false),
   },
   "RevealEntry",
 );

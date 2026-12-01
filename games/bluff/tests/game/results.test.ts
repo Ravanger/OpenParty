@@ -22,10 +22,11 @@ describe("Results", () => {
     const t = Table.started({ options: { rounds: 1 } });
     playToResults(t);
     expect(t.phase).toBe("Results");
+    // The single round is the final round: every award doubles (default finalRoundMultiplier 2).
     expect(t.state.scoreboard.map((s) => [s.playerId, s.name, s.score])).toEqual([
-      ["p1", "p1", 3],
-      ["p2", "p2", 1],
-      ["p3", "p3", 1],
+      ["p1", "p1", 6],
+      ["p2", "p2", 2],
+      ["p3", "p3", 2],
       ["p4", "p4", 0],
     ]);
     for (const entry of t.state.scoreboard) expect(entry.hasLeft).toBe(false);

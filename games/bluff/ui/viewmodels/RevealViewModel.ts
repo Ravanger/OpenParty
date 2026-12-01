@@ -1,5 +1,6 @@
 import { PhaseClock, roundLabel } from "@openparty/game-ui";
 import type { BluffManager } from "../manager.js";
+import { finalRoundSuffix } from "./finalRoundSuffix.js";
 
 export interface RevealChoiceRow {
   id: string;
@@ -27,7 +28,7 @@ export class RevealViewModel {
 
   get roundLabel(): string {
     const state = this.manager.state;
-    return roundLabel(state?.roundNumber ?? 0, state?.totalRounds ?? 0);
+    return `${roundLabel(state?.roundNumber ?? 0, state?.totalRounds ?? 0)}${finalRoundSuffix(state)}`;
   }
 
   get choices(): RevealChoiceRow[] {

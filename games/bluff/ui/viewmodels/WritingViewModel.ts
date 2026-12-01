@@ -2,6 +2,7 @@ import { PhaseClock, type ProgressRow, roundLabel } from "@openparty/game-ui";
 import { ErrorCode } from "@openparty/shared";
 import { ACTION } from "../../src/actionNames.js";
 import type { BluffManager } from "../manager.js";
+import { finalRoundSuffix } from "./finalRoundSuffix.js";
 
 /** The prompt, who has written, the server's clock and the submit action. */
 export class WritingViewModel {
@@ -17,7 +18,7 @@ export class WritingViewModel {
 
   get roundLabel(): string {
     const state = this.manager.state;
-    return roundLabel(state?.roundNumber ?? 0, state?.totalRounds ?? 0);
+    return `${roundLabel(state?.roundNumber ?? 0, state?.totalRounds ?? 0)}${finalRoundSuffix(state)}`;
   }
 
   /** One row per seated player, in seat order, for the writers strip. */
