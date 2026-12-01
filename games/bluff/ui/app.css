@@ -1,17 +1,34 @@
 /* Theme for this game: only the tokens that differ from the @openparty/game-ui theme contract,
    plus this game's app-shell faces. The base look (cards, tape, chips, stickers, buttons,
-   notices) comes from the shared stylesheets imported below. Restyle freely. */
+   notices) comes from the shared stylesheets imported below. Restyle freely.
+
+   Bluff's look: "interrogation room meets scrapbook". Warm kraft paper, a dark teal-ink wordmark
+   plate, highlighter-yellow tape, and the hot red "LIAR" stamp. Staggered tape and tilt instead of
+   smooth layouts; everything stays static (no animation) under prefers-reduced-motion. */
 @import "@openparty/game-ui/theme-contract.css";
 @import "@openparty/game-ui/base.css";
 
 :root {
   color-scheme: light;
-  --color-1: #f04f9a;
-  --danger: #d93036;
-  --fill: #fff8ea;
-  --spark: #ff9ecb;
-  --scrap-shadow: 3px 4px 0 rgb(43 34 53 / 0.25);
-  --font-display: "Trebuchet MS", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --paper: #f1e7cf;
+  --white: #fdf7e5;
+  --ink: #22333b;
+  --ink-soft: #5e6b70;
+  --color-1: #f5c229;
+  --color-2: #8ce0b1;
+  --color-3: #8fd3e8;
+  --color-4: #f4a259;
+  --danger: #d7263d;
+  --accent: #ef7d1a;
+  --disabled: #d9d2c0;
+  --tape-1: rgb(215 38 61 / 0.72);
+  --tape-2: rgb(245 194 41 / 0.78);
+  --tape-3: rgb(140 224 177 / 0.72);
+  --tape-4: rgb(143 211 232 / 0.72);
+  --scrap-shadow: 4px 5px 0 rgb(34 51 59 / 0.28);
+  --font-display: "Permanent Marker", "Segoe Print", "Comic Sans MS", cursive;
+  --font-body:
+    "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --fs-1: 0.8rem;
   --fs-4: 1.6rem;
   --fs-5: 2.2rem;
@@ -23,6 +40,16 @@
   box-sizing: border-box;
 }
 
+body {
+  background-color: var(--paper);
+  /* faint ledger rules — the room is a file on a desk, not a clean canvas */
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 33px,
+    rgb(34 51 59 / 0.055) 33px 34px
+  );
+}
+
 h1,
 h2,
 h3 {
@@ -30,35 +57,83 @@ h3 {
   font-weight: 400;
 }
 
+/* The taped-on question card: the prompt is pinned to the page like a file on the cork board. */
+.screen-title {
+  position: relative;
+  padding: 0.9rem 1.1rem;
+  border: var(--outline);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--scrap-shadow);
+}
+
+.screen-title::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 88px;
+  height: 24px;
+  background: var(--tape-2);
+  transform: translateX(-50%) rotate(-3deg);
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 50%, 100% 100%, 4% 100%, 0 90%, 3% 50%);
+}
+
 /* App shell faces: GameShell renders the structure, these give it the bluff look. */
 header .wordmark {
+  position: relative;
   padding: 0 0.7rem;
   border: var(--outline);
   border-radius: var(--radius-card);
-  background: var(--color-1);
+  background: var(--ink);
   color: var(--white);
   box-shadow: var(--scrap-shadow);
   font-family: var(--font-display);
   font-size: var(--fs-4);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   line-height: 1.6;
   text-transform: uppercase;
   transform: rotate(-2deg);
 }
 
+header .wordmark::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 44px;
+  height: 15px;
+  background: var(--tape-1);
+  transform: translateX(-50%) rotate(4deg);
+}
+
 .screen .wordmark {
+  position: relative;
   display: inline-block;
-  margin: 0 auto;
-  padding: 0.2rem 1.5rem;
+  margin: 0;
+  padding: 0.1em 0.5em;
   border: var(--outline);
   border-radius: var(--radius-card);
-  background: var(--color-1);
+  background: var(--ink);
   color: var(--white);
   box-shadow: var(--scrap-shadow);
+  font-family: var(--font-display);
   font-size: var(--fs-5);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
   text-transform: uppercase;
   transform: rotate(-2deg);
+}
+
+.screen .wordmark::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 96px;
+  height: 26px;
+  background: var(--tape-1);
+  transform: translateX(-50%) rotate(3deg);
 }
 
 main.tv header .wordmark {
@@ -80,17 +155,39 @@ main.tv .room-chip {
   letter-spacing: 8px;
 }
 
+/* Phase banners: the hot red stamp on a paper card, the room's only alarm. */
 .phase-banner span {
   position: relative;
   padding: 0.4rem 2.5rem;
   border: var(--outline);
   border-radius: var(--radius-card);
   background: var(--white);
-  color: var(--ink);
+  color: var(--danger);
   box-shadow: var(--scrap-shadow);
   font-family: var(--font-display);
   font-size: calc(var(--fs-6) * var(--scale, 1));
   letter-spacing: 0.04em;
   text-align: center;
+  text-transform: uppercase;
   transform: rotate(-2deg);
+}
+
+.phase-banner span::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 90px;
+  height: 26px;
+  background: var(--tape-2);
+  transform: translateX(-50%) rotate(-3deg);
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 50%, 100% 100%, 4% 100%, 0 90%, 3% 50%);
+}
+
+/* Static banners for reduced motion: no slide, the text simply stays on the room. */
+@media (prefers-reduced-motion: reduce) {
+  main .phase-banner {
+    display: grid;
+    opacity: 1;
+  }
 }

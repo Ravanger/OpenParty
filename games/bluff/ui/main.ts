@@ -1,3 +1,6 @@
+import "@fontsource/permanent-marker";
+import "@fontsource/nunito";
+import "@fontsource/nunito/700.css";
 import "./app.css";
 import { clientConfig, GameConnectionManager } from "@openparty/game-client";
 import { mount } from "svelte";

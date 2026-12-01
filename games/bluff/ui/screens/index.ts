@@ -24,17 +24,21 @@ export const PHASE_SCREENS = {
   [PHASE.Writing]: {
     component: Writing,
     waitingLabel: "Everyone is writing a fake answer",
-    banner: "WRITE IT!",
+    banner: "LIE!",
   },
   [PHASE.Voting]: {
     component: Voting,
     waitingLabel: "Everyone is voting on the real answer",
-    banner: "VOTE!",
+    banner: "SPOT THE LIE",
   },
   [PHASE.Reveal]: {
     component: Reveal,
     waitingLabel: "The truth is being revealed",
-    banner: "TRUTH TIME!",
+    banner: "TRUTH!",
   },
-  [PHASE.Results]: { component: Results, waitingLabel: "The results are in", banner: "IT'S OVER!" },
+  [PHASE.Results]: {
+    component: Results,
+    waitingLabel: "The results are in",
+    banner: "CASE CLOSED",
+  },
 } satisfies Record<KnownPhase, PhaseScreen>;

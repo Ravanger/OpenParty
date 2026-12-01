@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@colyseus/schema": "^5.0.35",
+    "@fontsource/nunito": "^5.3.0",
+    "@fontsource/permanent-marker": "^5.3.0",
     "@openparty/bots": "workspace:*",
     "@openparty/content": "workspace:*",
     "@openparty/core": "workspace:*",

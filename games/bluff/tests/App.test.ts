@@ -166,6 +166,6 @@ describe("App", () => {
     c.state.phase = "Writing";
     c.patch();
     flushSync();
-    expect(screen.getByText("WRITE IT!", { selector: ".phase-banner span" })).toBeInTheDocument();
+    expect(screen.getByText("LIE!", { selector: ".phase-banner span" })).toBeInTheDocument();
   });
 });
