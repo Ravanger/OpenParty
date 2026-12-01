@@ -17,7 +17,7 @@ import {
 } from "@openparty/core/kits";
 import { normalizeAnswer } from "./answers.js";
 import { META } from "./meta.js";
-import { type BluffContext, FAKE_SLOT } from "./private.js";
+import { type AwardHistoryEntry, type BluffContext, FAKE_SLOT } from "./private.js";
 import { settleRound } from "./scoring.js";
 import { BluffOption, PlayerPrivate, RevealEntry, ScoreEntry } from "./state.js";
 
@@ -210,7 +210,35 @@ export class Round {
         }),
       );
     }
+    this.recordAwardHistory();
     this.writeScoreboard();
+  }
+
+  /** Records the round in the award accumulator: the fakes offered (truth excluded) and who voted for what. */
+  private recordAwardHistory(): void {
+    const { state, priv } = this.ctx;
+    const fakes: AwardHistoryEntry["fakes"] = [];
+    for (const option of state.choices) {
+      if (option.id === priv.truthOptionId) continue;
+      fakes.push({
+        authorId: required(priv.optionAuthor.get(option.id), "option author"),
+        text: option.text,
+        votes: option.votes,
+      });
+    }
+    const truthVoters: string[] = [];
+    const fakeVoters: string[] = [];
+    for (const [voterId, optionId] of priv.votes) {
+      if (optionId === priv.truthOptionId) truthVoters.push(voterId);
+      else fakeVoters.push(voterId);
+    }
+    priv.awardHistory.push({
+      roundNumber: state.roundNumber,
+      promptText: state.promptText,
+      fakes,
+      truthVoters,
+      fakeVoters,
+    });
   }
 
   writeScoreboard(): void {
@@ -241,6 +269,8 @@ export class Round {
     const { state } = this.ctx;
     this.ctx.priv.clearGame();
     resetMine(this.ctx, state.mine);
+    state.awards.clear();
+    state.bestFake.clear();
     state.promptText = "";
     state.roundNumber = 0;
     state.totalRounds = this.ctx.options.rounds;
