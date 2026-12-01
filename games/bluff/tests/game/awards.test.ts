@@ -187,13 +187,22 @@ describe("awards — Master Bluffer", () => {
 
   it("shares the award with a player tied at the same total", () => {
     const t = Table.started({ options: { rounds: 1 } });
-    // Sydney(p1) 2 votes, Perth(p2) 2 votes.
+    // Sydney(p1) 2 votes, Perth(p2) 2 votes: p1 and p2 tie at the top, so there is a
+    // sudden-death round. Everyone guesses the truth again — the board ties, the game ends.
     playToResults(t, [
       ["p1", "Perth"],
       ["p2", "Sydney"],
       ["p3", "Perth"],
       ["p4", "Sydney"],
     ]);
+    playRound(t, [
+      ["p1", "truth"],
+      ["p2", "truth"],
+      ["p3", "truth"],
+      ["p4", "truth"],
+    ]);
+    t.tick(15_000);
+    expect(t.phase).toBe("Results");
     expect([...(award(t, "master-bluffer")?.winnerNames ?? [])].sort()).toEqual(["p1", "p2"]);
     expect(award(t, "master-bluffer")?.detail).toBe("2 votes received");
   });
@@ -401,6 +410,14 @@ describe("the fake of the game", () => {
       ["p1", "Perth"],
       ["p2", "Sydney"],
       ["p3", "Sydney"],
+      ["p4", "truth"],
+    ]);
+    t.tick(15_000);
+    // p1 and p4 tie at the top, so there is a sudden-death round; everyone guesses the truth.
+    playRound(t, [
+      ["p1", "truth"],
+      ["p2", "truth"],
+      ["p3", "truth"],
       ["p4", "truth"],
     ]);
     t.tick(15_000);

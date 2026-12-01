@@ -40,6 +40,8 @@ export class BluffPrivate {
   decoyOptionIds = new Set<string>();
   /** Per-round awards accumulator, written by the reveal and read by the ceremony. */
   awardHistory: AwardHistoryEntry[] = [];
+  /** The players tied at the top when a sudden-death round began (empty in every other round). */
+  contenders = new Set<string>();
 
   constructor(readonly prompts: PromptRepository) {}
 
@@ -50,6 +52,7 @@ export class BluffPrivate {
     this.truthOptionId = "";
     this.votes.clear();
     this.decoyOptionIds.clear();
+    this.contenders.clear();
   }
 
   clearGame(): void {

@@ -68,7 +68,15 @@ export class Round {
     priv.roster.remember(this.ctx);
     if (state.roundNumber === 0) state.totalRounds = this.ctx.options.rounds;
     ++state.roundNumber;
+    state.suddenDeath = state.roundNumber > state.totalRounds;
     priv.clearRound();
+    if (state.suddenDeath) {
+      const seated = [...state.scoreboard].filter((row) => !row.hasLeft);
+      const top = Math.max(...seated.map((row) => row.score));
+      for (const row of seated) {
+        if (row.score === top) priv.contenders.add(row.playerId);
+      }
+    }
     state.choices.clear();
     state.truthRevealedId = "";
     state.votesCast = 0;
@@ -198,6 +206,8 @@ export class Round {
       finalRoundMultiplier: this.ctx.options.finalRoundMultiplier,
       perfectBluffBonus: this.ctx.options.perfectBluffBonus,
     })) {
+      // In the sudden-death round only the contenders' points count.
+      if (priv.contenders.size > 0 && !priv.contenders.has(award.playerId)) continue;
       awardPoints(priv.scores, award.playerId, award.points);
       state.results.push(
         Object.assign(new RevealEntry(), {
@@ -281,5 +291,6 @@ export class Round {
     state.progress.clear();
     state.results.clear();
     state.scoreboard.clear();
+    state.suddenDeath = false;
   }
 }

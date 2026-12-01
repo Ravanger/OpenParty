@@ -83,6 +83,8 @@ export const BluffState = BaseGameState.extend(
     /** The Fake of the game: zero or one record (only one can be written per game). */
     bestFake: t.array(BestFake),
     rejectedTexts: t.number().default(0),
+    /** True when the round in progress is the sudden-death round (one past totalRounds). */
+    suddenDeath: t.boolean().default(false),
     mine: t.map(PlayerPrivate).view(),
   },
   "BluffState",
@@ -104,4 +106,5 @@ export const BLUFF_PUBLIC_FIELDS = [
   "awards",
   "bestFake",
   "rejectedTexts",
+  "suddenDeath",
 ] as const;

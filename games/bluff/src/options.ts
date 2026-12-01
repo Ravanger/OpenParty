@@ -15,6 +15,8 @@ export const BluffOptionsSchema = z.object({
   finalRoundMultiplier: z.number().int().min(1).max(3).default(2),
   /** Flat bonus for the author of a perfect bluff (a fake every eligible voter picked). */
   perfectBluffBonus: z.number().int().min(0).max(5).default(2),
+  /** Extra sudden-death round when the lead is tied after the final round. */
+  suddenDeath: z.boolean().default(true),
 });
 
 export type BluffOptions = z.output<typeof BluffOptionsSchema>;

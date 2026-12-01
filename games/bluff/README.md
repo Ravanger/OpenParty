@@ -12,9 +12,11 @@ Player and TV screens for every phase, a demo bot, and `server.ts`/`launch.ts` e
 - **Reveal** (15 s) — the truth and every author are revealed, votes are counted. Points: **+2 for guessing the truth**, **+1 per vote that lands on your fake**, **+2 on top for a perfect bluff** (a fake chosen by every eligible voter — everyone but its author, who cannot pick their own fake — with at least three eligible voters, i.e. 4+ players). The final round is worth the `finalRoundMultiplier` you set — every award is multiplied (default x2; sudden-death rounds never get the multiplier). A player who guesses truth and fools someone gets both in one entry.
 - **Results** — final scoreboard; the host can play again.
 
+If the leader after the final round is tied, the game plays one extra **sudden-death round** instead of sharing the win: everyone writes and votes, but only the tied contenders' points count (non-contenders' fakes stay on the board, just unscored). The multiplier never applies and awards are never doubled again. A second tie is a shared win and the game ends — there is no third round. Turning the `suddenDeath` option off disables the extra round entirely.
+
 A departure mid-round prunes that player's data; a drop below 3 players ends the game back in the lobby. A dropped connection is not a departure.
 
-Options (host-tunable in the lobby): `rounds` (1–10, default 3), `writingSeconds` (10–300, default 45), `votingSeconds` (5–120, default 30), `revealSeconds` (1–60, default 15), `filterLevel` (`off`, `moderate` or `strict`, default `moderate`), `contentRating` (`any` or `family`, default `any`), `houseDecoys` (default `true`), `finalRoundMultiplier` (1–3, default 2), `perfectBluffBonus` (0–5, default 2). Setting `finalRoundMultiplier` to 1 and `perfectBluffBonus` to 0 restores the old, flat game.
+Options (host-tunable in the lobby): `rounds` (1–10, default 3), `writingSeconds` (10–300, default 45), `votingSeconds` (5–120, default 30), `revealSeconds` (1–60, default 15), `filterLevel` (`off`, `moderate` or `strict`, default `moderate`), `contentRating` (`any` or `family`, default `any`), `houseDecoys` (default `true`), `finalRoundMultiplier` (1–3, default 2), `perfectBluffBonus` (0–5, default 2), `suddenDeath` (default `true`). Setting `finalRoundMultiplier` to 1 and `perfectBluffBonus` to 0 restores the old, flat game.
 
 Scoring table (per round, on the Reveal screen):
 
