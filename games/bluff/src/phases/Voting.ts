@@ -10,7 +10,7 @@ export const Voting: BluffPhase = {
   duration: (ctx) => ctx.options.votingSeconds * 1000,
   onEnter: (ctx) => {
     const round = new Round(ctx);
-    if (!round.hasFakes()) {
+    if (!round.canPlay()) {
       ctx.transition(
         ctx.state.roundNumber >= ctx.state.totalRounds ? PHASE.Results : PHASE.Writing,
       );

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { Prompt } from "../../src/content/PromptRepository.js";
 import { Table } from "./support.js";
+
+const DECOY_PROMPT: Prompt = {
+  id: "p1",
+  question: "What is the capital of Australia?",
+  truth: "Canberra",
+  decoys: ["decoy one", "decoy two", "decoy three"],
+};
+
+const DECOY_TABLE = (extra: Record<string, unknown> = {}): Table =>
+  Table.started({ prompts: [DECOY_PROMPT], ...extra });
 
 const submitAll = (t: Table): void => {
   t.submitFake("p1", "Sydney");
@@ -220,5 +231,165 @@ describe("Voting", () => {
     expect(t.state.choices.find((o) => o.text === "Adelaide")?.authorName).toBe("p4");
     expect(t.state.results.find((r) => r.playerId === "p4")?.name).toBe("p4");
     expect(t.state.scoreboard.find((s) => s.playerId === "p4")?.name).toBe("p4");
+  });
+});
+
+describe("Voting — house decoys", () => {
+  it("tops up a thin round with decoys from the prompt until there are three fakes", () => {
+    const t = DECOY_TABLE();
+    t.submitFake("p1", "Sydney");
+    t.tick(45_000);
+    expect(t.phase).toBe("Voting");
+    const texts = t.state.choices.map((o) => o.text).sort();
+    expect(texts).toEqual(["Canberra", "Sydney", "decoy one", "decoy two"]);
+    expect(t.priv.decoyOptionIds.size).toBe(2);
+    for (const decoy of t.state.choices.filter((o) => t.priv.decoyOptionIds.has(o.id))) {
+      expect(t.priv.optionAuthor.get(decoy.id)).toBe("");
+    }
+  });
+
+  it("tops up a round with zero fakes when houseDecoys is on", () => {
+    const t = DECOY_TABLE();
+    t.tick(45_000);
+    expect(t.phase).toBe("Voting");
+    const texts = t.state.choices.map((o) => o.text).sort();
+    expect(texts).toEqual(["Canberra", "decoy one", "decoy three", "decoy two"]);
+    expect(t.priv.decoyOptionIds.size).toBe(3);
+  });
+
+  it("skips Voting when the current prompt is missing from the repository", () => {
+    const t = DECOY_TABLE();
+    t.priv.currentPromptId = "missing";
+    t.tick(45_000);
+    expect(t.phase).toBe("Writing");
+    expect(t.state.roundNumber).toBe(2);
+  });
+
+  it("skips Voting when houseDecoys is off and nobody wrote a fake", () => {
+    const t = DECOY_TABLE({ options: { houseDecoys: false } });
+    t.tick(45_000);
+    expect(t.phase).toBe("Writing");
+    expect(t.state.roundNumber).toBe(2);
+  });
+
+  it("plays a thin round as is when houseDecoys is off", () => {
+    const t = DECOY_TABLE({ options: { houseDecoys: false } });
+    t.submitFake("p1", "Sydney");
+    t.tick(45_000);
+    expect(t.phase).toBe("Voting");
+    expect(t.state.choices.map((o) => o.text).sort()).toEqual(["Canberra", "Sydney"]);
+  });
+
+  it("never adds a decoy that collides with an existing fake after normalization", () => {
+    const t = DECOY_TABLE({ prompts: [{ ...DECOY_PROMPT, decoys: ["Sydney", "decoy two"] }] });
+    t.submitFake("p1", "Sydney!");
+    t.tick(45_000);
+    expect(t.phase).toBe("Voting");
+    expect(t.state.choices.map((o) => o.text).sort()).toEqual(["Canberra", "Sydney!", "decoy two"]);
+    expect(t.priv.decoyOptionIds.size).toBe(1);
+  });
+
+  it("shows a decoy as House fake at the reveal and scores nothing for it", () => {
+    const t = DECOY_TABLE();
+    t.submitFake("p1", "Sydney");
+    t.tick(45_000);
+    expect(t.phase).toBe("Voting");
+    const decoyIndex = t.state.choices.findIndex((o) => o.text === "decoy one");
+    const error = t.act("p1", "CAST_VOTE", { optionId: t.state.choices[decoyIndex]?.id ?? "" });
+    expect(error).toBeUndefined();
+    t.tick(30_000);
+    expect(t.phase).toBe("Reveal");
+    const decoy = t.state.choices.find((o) => o.text === "decoy one");
+    expect(decoy?.authorName).toBe("House fake");
+    expect(decoy?.votes).toBe(1);
+    expect(t.priv.scores.p1 ?? 0).toBe(0);
+    expect(t.state.results.find((r) => r.playerId === "p1")).toBeUndefined();
+  });
+});
+
+describe("Voting — leavers", () => {
+  it("keeps the fake of an author who leaves after Voting starts, and scores it below", () => {
+    const t = Table.started();
+    t.submitFake("p1", "Sydney");
+    t.submitFake("p2", "Perth");
+    t.submitFake("p3", "Brisbane");
+    t.submitFake("p4", "Adelaide");
+    expect(t.phase).toBe("Voting");
+    t.leave("p4");
+    expect(t.phase).toBe("Voting");
+    const adelaide = t.state.choices.find((o) => o.text === "Adelaide");
+    t.act("p1", "CAST_VOTE", { optionId: adelaide?.id ?? "" });
+    t.tick(30_000);
+    expect(t.phase).toBe("Reveal");
+    const adelaideOption = t.state.choices.find((o) => o.text === "Adelaide");
+    expect(adelaideOption?.authorName).toBe("p4");
+    expect(adelaideOption?.votes).toBe(1);
+    expect(t.state.results.find((r) => r.playerId === "p4")?.name).toBe("p4");
+    expect(t.state.results.find((r) => r.playerId === "p4")?.roundPoints).toBe(1);
+    expect(t.state.scoreboard.find((s) => s.playerId === "p4")?.hasLeft).toBe(true);
+    expect(t.state.scoreboard.find((s) => s.playerId === "p4")?.score).toBe(1);
+  });
+
+  it("drops a leaver's vote and leaves it out of the reveal counts", () => {
+    const t = Table.started();
+    t.submitFake("p1", "Sydney");
+    t.submitFake("p2", "Perth");
+    t.submitFake("p3", "Brisbane");
+    t.submitFake("p4", "Adelaide");
+    expect(t.phase).toBe("Voting");
+    t.act("p1", "CAST_VOTE", {
+      optionId: t.state.choices.find((o) => o.text === "Perth")?.id ?? "",
+    });
+    t.leave("p1");
+    t.tick(30_000);
+    expect(t.phase).toBe("Reveal");
+    expect(t.priv.votes.has("p1")).toBe(false);
+    expect(t.state.choices.find((o) => o.text === "Perth")?.votes).toBe(0);
+  });
+
+  it("keeps a disconnected voter's vote across a reconnect", () => {
+    const t = Table.started();
+    t.submitFake("p1", "Sydney");
+    t.submitFake("p2", "Perth");
+    t.submitFake("p3", "Brisbane");
+    t.submitFake("p4", "Adelaide");
+    expect(t.phase).toBe("Voting");
+    t.act("p1", "CAST_VOTE", {
+      optionId: t.state.choices.find((o) => o.text === "Adelaide")?.id ?? "",
+    });
+    t.drop("p1");
+    expect(t.priv.votes.has("p1")).toBe(true);
+    t.rejoin("p1");
+    expect(t.priv.votes.has("p1")).toBe(true);
+    t.voteFor(
+      "p2",
+      t.state.choices.findIndex((o) => o.text === "Sydney"),
+    );
+    t.voteFor(
+      "p3",
+      t.state.choices.findIndex((o) => o.text === "Canberra"),
+    );
+    t.voteFor(
+      "p4",
+      t.state.choices.findIndex((o) => o.text === "Perth"),
+    );
+    expect(t.phase).toBe("Reveal");
+    expect(t.state.choices.find((o) => o.text === "Adelaide")?.votes).toBe(1);
+  });
+
+  it("ends Voting early when everyone left has already voted", () => {
+    const t = Table.started();
+    t.submitFake("p1", "Sydney");
+    t.submitFake("p2", "Perth");
+    t.submitFake("p3", "Brisbane");
+    t.submitFake("p4", "Adelaide");
+    const otherIndex = (voter: string) =>
+      t.state.choices.findIndex((o) => t.priv.optionAuthor.get(o.id) !== voter);
+    t.act("p1", "CAST_VOTE", { optionId: t.state.choices[otherIndex("p1")]?.id ?? "" });
+    t.act("p2", "CAST_VOTE", { optionId: t.state.choices[otherIndex("p2")]?.id ?? "" });
+    t.act("p3", "CAST_VOTE", { optionId: t.state.choices[otherIndex("p3")]?.id ?? "" });
+    expect(t.phase).toBe("Voting");
+    t.leave("p4");
+    expect(t.phase).toBe("Reveal");
   });
 });

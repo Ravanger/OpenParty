@@ -22,6 +22,8 @@ export class BluffPrivate {
   truthOptionId = "";
   /** Voter's playerId -> chosen option id. */
   votes = new Map<string, string>();
+  /** Options that are house decoys (authored by the prompt, shown as "House fake"). */
+  decoyOptionIds = new Set<string>();
 
   constructor(readonly prompts: PromptRepository) {}
 
@@ -31,6 +33,7 @@ export class BluffPrivate {
     this.optionAuthor.clear();
     this.truthOptionId = "";
     this.votes.clear();
+    this.decoyOptionIds.clear();
   }
 
   clearGame(): void {

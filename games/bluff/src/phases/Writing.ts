@@ -1,6 +1,7 @@
 import { endIfBelowMinimum, required } from "@openparty/core";
 import { ErrorCode } from "@openparty/shared";
 import { ACTION, defineAction, SubmitFakeSchema } from "../actions.js";
+import { normalizeAnswer } from "../answers.js";
 import { META } from "../meta.js";
 import { PHASE } from "../phaseNames.js";
 import { type BluffPhase, FAKE_SLOT } from "../private.js";
@@ -27,13 +28,18 @@ export const Writing: BluffPhase = {
           ctx.reject(ErrorCode.NOT_ALLOWED, "You already submitted your answer");
           return;
         }
-        const text = ctx.payload.text.toLowerCase();
+        const text = normalizeAnswer(ctx.payload.text);
         const prompt = required(ctx.priv.prompts.byId(ctx.priv.currentPromptId), "current prompt");
+        const truth = normalizeAnswer(prompt.truth);
+        const aliases = [...(prompt.aliases ?? [])].map(normalizeAnswer);
         const taken = [...ctx.priv.fakes.values()].some(
-          (slots) => required(slots.get(FAKE_SLOT), "stored fake").toLowerCase() === text,
+          (slots) => normalizeAnswer(required(slots.get(FAKE_SLOT), "stored fake")) === text,
         );
-        if (text === prompt.truth.trim().toLowerCase() || taken) {
-          ctx.reject(ErrorCode.NOT_ALLOWED, "An answer like that is already on the table");
+        if (text === truth || aliases.includes(text) || taken) {
+          ctx.reject(
+            ErrorCode.NOT_ALLOWED,
+            "Too close to something already on the board, try another",
+          );
           return;
         }
         ctx.priv.fakes.set(ctx.playerId, new Map([[FAKE_SLOT, ctx.payload.text]]));
