@@ -244,7 +244,7 @@ describe("contentRating draw", () => {
       const index = t.state.choices.findIndex((o) => t.priv.optionAuthor.get(o.id) !== voter);
       t.act(voter, "CAST_VOTE", { optionId: t.state.choices[index]?.id ?? "" });
     }
-    t.tick(15_000);
+    t.tick(20_000);
   };
 
   it("never draws a mature prompt when contentRating is family", () => {

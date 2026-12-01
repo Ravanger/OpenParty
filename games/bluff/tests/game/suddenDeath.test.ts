@@ -81,7 +81,7 @@ describe("Sudden death", () => {
     // Everyone picks the truth: all four tie at 4 (final round doubles 2 x2).
     for (const voter of ["p1", "p2", "p3", "p4"]) t.voteFor(voter, truthIndex(t));
     expect(t.phase).toBe("Reveal");
-    t.tick(15_000);
+    t.tick(20_000);
     // The sudden-death round: one past the total, flagged, un-doubled.
     expect(t.phase).toBe("Writing");
     expect(t.state.roundNumber).toBe(2);
@@ -102,13 +102,13 @@ describe("Sudden death", () => {
     const t = Table.started({ options: { rounds: 2 } });
     // Round 1 (not final): p1/p2 fool each other, p3/p4 guess the truth.
     tiedAtTop(t);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Writing");
     expect(t.state.roundNumber).toBe(2);
     // Round 2 (final): same pattern, doubled.
     tiedAtTop(t);
     expect(t.phase).toBe("Reveal");
-    t.tick(15_000);
+    t.tick(20_000);
     // Tie between p3 and p4 (4 each) at the top; p1/p2 at 3 — sudden death.
     expect(t.phase).toBe("Writing");
     expect(t.state.roundNumber).toBe(3);
@@ -129,7 +129,7 @@ describe("Sudden death", () => {
     expect(t.state.results.find((r) => r.playerId === "p3")?.roundPoints).toBe(3);
     expect(t.state.results.find((r) => r.playerId === "p4")?.roundPoints).toBe(1);
     expect(t.priv.scores).toEqual({ p1: 3, p2: 3, p3: 9, p4: 7 });
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     // The winner is the higher total after the sudden-death round.
     expect(t.state.scoreboard[0]?.playerId).toBe("p3");
@@ -146,7 +146,7 @@ describe("Sudden death", () => {
     t.voteFor("p2", indexOf(t, "Brisbane"));
     t.voteFor("p3", indexOf(t, "Sydney"));
     t.voteFor("p4", indexOf(t, "Perth"));
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     expect(t.state.roundNumber).toBe(1);
     expect(t.state.suddenDeath).toBe(false);
@@ -156,13 +156,13 @@ describe("Sudden death", () => {
     const t = Table.started({ options: { rounds: 1 } });
     submitAll(t, ["Sydney", "Perth", "Brisbane", "Adelaide"]);
     for (const voter of ["p1", "p2", "p3", "p4"]) t.voteFor(voter, truthIndex(t));
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.state.roundNumber).toBe(2);
     // The sudden-death round ties the board again: everybody picks truth again.
     submitAll(t, ["Melbourne", "Hobart", "Darwin", "Adelaide"]);
     for (const voter of ["p1", "p2", "p3", "p4"]) t.voteFor(voter, truthIndex(t));
     expect(t.phase).toBe("Reveal");
-    t.tick(15_000);
+    t.tick(20_000);
     // No second extra round: the game ends on the shared win.
     expect(t.phase).toBe("Results");
     expect(t.state.roundNumber).toBe(2);
@@ -180,10 +180,10 @@ describe("Sudden death", () => {
     const t = Table.started({ options: { rounds: 1 } });
     submitAll(t, ["Sydney", "Perth", "Brisbane", "Adelaide"]);
     for (const voter of ["p1", "p2", "p3", "p4"]) t.voteFor(voter, truthIndex(t));
-    t.tick(15_000);
+    t.tick(20_000);
     submitAll(t, ["Melbourne", "Hobart", "Darwin", "Adelaide"]);
     for (const voter of ["p1", "p2", "p3", "p4"]) t.voteFor(voter, truthIndex(t));
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     expect(t.state.suddenDeath).toBe(true);
     t.act("p1", "PLAY_AGAIN");
@@ -196,7 +196,7 @@ describe("Sudden death", () => {
     const t = Table.started({ options: { rounds: 1, suddenDeath: false } });
     submitAll(t, ["Sydney", "Perth", "Brisbane", "Adelaide"]);
     for (const voter of ["p1", "p2", "p3", "p4"]) t.voteFor(voter, truthIndex(t));
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     expect(t.state.roundNumber).toBe(1);
     expect(t.state.suddenDeath).toBe(false);
@@ -205,9 +205,9 @@ describe("Sudden death", () => {
   it("does not break the round when a contender leaves during it", () => {
     const t = Table.started({ options: { rounds: 2 } });
     tiedAtTop(t);
-    t.tick(15_000);
+    t.tick(20_000);
     tiedAtTop(t);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.state.roundNumber).toBe(3);
     expect(t.state.suddenDeath).toBe(true);
     // p3 (a contender) leaves in the sudden-death Writing phase.
@@ -225,7 +225,7 @@ describe("Sudden death", () => {
     // The round proceeded and p4 (still seated) still scored.
     expect(t.priv.scores).toEqual({ p1: 3, p2: 3, p3: 6, p4: 9 });
     expect(t.state.results.map((r) => r.playerId)).toEqual(["p4"]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     const rows = t.state.scoreboard.map((s) => [s.playerId, s.score, s.hasLeft]);
     expect(rows).toEqual([
@@ -242,7 +242,7 @@ describe("Sudden death", () => {
     t.submitFake("p2", "Perth");
     t.submitFake("p3", "Brisbane");
     for (const voter of ["p1", "p2", "p3"]) t.voteFor(voter, truthIndex(t));
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.state.roundNumber).toBe(2);
     expect(t.state.suddenDeath).toBe(true);
     t.leave("p3");

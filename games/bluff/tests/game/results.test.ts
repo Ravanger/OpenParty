@@ -14,7 +14,7 @@ const playToResults = (t: Table): void => {
   t.voteFor("p2", indexOf(t, "Brisbane"));
   t.voteFor("p3", indexOf(t, "Sydney"));
   t.voteFor("p4", indexOf(t, "Perth"));
-  t.tick(15_000);
+  t.tick(20_000);
 };
 
 describe("Results", () => {
@@ -71,7 +71,7 @@ describe("Results", () => {
     t.voteFor("p1", indexOf(t, "Perth"));
     t.voteFor("p2", indexOf(t, "Canberra"));
     t.voteFor("p3", indexOf(t, "Sydney"));
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     t.leave("p3");
     expect(t.phase).toBe("Lobby");

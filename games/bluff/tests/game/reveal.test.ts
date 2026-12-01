@@ -74,7 +74,7 @@ describe("Reveal", () => {
   it("starts the next round with a fresh prompt after the reveal timer", () => {
     const t = Table.started();
     playRound(t);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Writing");
     expect(t.state.roundNumber).toBe(2);
     expect(t.state.promptText).toBe("Which ocean is the largest on Earth?");
@@ -95,7 +95,7 @@ describe("Reveal", () => {
         const index = t.state.choices.findIndex((o) => t.priv.optionAuthor.get(o.id) !== voter);
         t.act(voter, "CAST_VOTE", { optionId: t.state.choices[index]?.id ?? "" });
       }
-      t.tick(15_000);
+      t.tick(20_000);
     }
     // Round 5: the pool of four wrapped around to the first prompt again.
     expect(t.state.roundNumber).toBe(5);
@@ -124,7 +124,7 @@ describe("Reveal", () => {
     const t = Table.started({ options: { rounds: 1 } });
     playRound(t);
     t.joinLate("p5");
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     expect(t.state.scoreboard.map((s) => s.playerId)).toEqual(["p1", "p2", "p3", "p4"]);
   });
@@ -157,7 +157,7 @@ describe("Reveal", () => {
   it("ends on Results after the final round", () => {
     const t = Table.started({ options: { rounds: 1 } });
     playRound(t);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
   });
 
@@ -173,7 +173,7 @@ describe("Reveal", () => {
     t.leave("p3");
     expect(t.phase).toBe("Lobby");
     expect(t.state.notice).toBe("Fewer than 3 players were left, so the game ended.");
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Lobby");
   });
 });

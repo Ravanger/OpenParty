@@ -154,7 +154,7 @@ const playRound = (t: Table, votes: Array<[voter: string, text: string | "truth"
 /** The single round of a `rounds: 1` game, driven to the Results screen. */
 const playToResults = (t: Table, votes: Array<[string, string]>): void => {
   playRound(t, votes);
-  t.tick(15_000);
+  t.tick(20_000);
 };
 
 const award = (t: Table, id: string) => t.state.awards.find((a) => a.id === id);
@@ -169,7 +169,7 @@ describe("awards — Master Bluffer", () => {
       ["p3", "Sydney"],
       ["p4", "truth"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Writing");
     // Round 2: Sydney(p1) 2 votes, Perth(p2) 1 vote, Adelaide(p4) 1 vote.
     playRound(t, [
@@ -178,7 +178,7 @@ describe("awards — Master Bluffer", () => {
       ["p3", "Adelaide"],
       ["p4", "Sydney"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     // p1: 2 + 2 = 4. p2: 1. p3: 1. p4: 1.
     expect([...(award(t, "master-bluffer")?.winnerNames ?? [])]).toEqual(["p1"]);
@@ -201,7 +201,7 @@ describe("awards — Master Bluffer", () => {
       ["p3", "truth"],
       ["p4", "truth"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     expect([...(award(t, "master-bluffer")?.winnerNames ?? [])].sort()).toEqual(["p1", "p2"]);
     expect(award(t, "master-bluffer")?.detail).toBe("2 votes received");
@@ -229,7 +229,7 @@ describe("awards — Bloodhound", () => {
       ["p3", "Perth"],
       ["p4", "truth"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Writing");
     // Round 2: p1 finds the truth again.
     playRound(t, [
@@ -238,7 +238,7 @@ describe("awards — Bloodhound", () => {
       ["p3", "Perth"],
       ["p4", "Sydney"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     // p1: 2 truths. p4: 1.
     expect([...(award(t, "bloodhound")?.winnerNames ?? [])]).toEqual(["p1"]);
@@ -279,7 +279,7 @@ describe("awards — Easy Mark", () => {
       ["p3", "truth"],
       ["p4", "truth"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Writing");
     // Round 2: everyone casts one fake vote.
     playRound(t, [
@@ -288,7 +288,7 @@ describe("awards — Easy Mark", () => {
       ["p3", "Perth"],
       ["p4", "Sydney"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     // p1: 1 + 1 = 2 fake votes. p2: 1. p3: 1. p4: 1.
     expect([...(award(t, "easy-mark")?.winnerNames ?? [])]).toEqual(["p1"]);
@@ -304,7 +304,7 @@ describe("awards — Easy Mark", () => {
       ["p3", "truth"],
       ["p4", "truth"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Writing");
     // Round 2: same two players again.
     playRound(t, [
@@ -313,7 +313,7 @@ describe("awards — Easy Mark", () => {
       ["p3", "truth"],
       ["p4", "truth"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     // p1: 1 + 1 = 2. p2: 1 + 1 = 2.
     expect([...(award(t, "easy-mark")?.winnerNames ?? [])].sort()).toEqual(["p1", "p2"]);
@@ -346,7 +346,7 @@ describe("awards — Quick Fibber", () => {
     t.voteFor("p2", indexOf(t, "Sydney"));
     t.voteFor("p3", indexOf(t, "Perth"));
     t.voteFor("p4", indexOf(t, "Brisbane"));
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     expect([...(award(t, "quick-fibber")?.winnerNames ?? [])]).toEqual(["p1"]);
     expect(award(t, "quick-fibber")?.detail).toBe("0 ms");
@@ -363,7 +363,7 @@ describe("awards — Quick Fibber", () => {
     t.voteFor("p2", indexOf(t, "Sydney"));
     t.voteFor("p3", indexOf(t, "Perth"));
     t.voteFor("p4", indexOf(t, "Brisbane"));
-    t.tick(15_000);
+    t.tick(20_000);
     expect([...(award(t, "quick-fibber")?.winnerNames ?? [])]).toEqual(["p1", "p2", "p3", "p4"]);
     expect(award(t, "quick-fibber")?.detail).toBe("1.2 s");
   });
@@ -403,7 +403,7 @@ describe("the fake of the game", () => {
       ["p3", "Sydney"],
       ["p4", "truth"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Writing");
     // Round 2: Sydney(p1) earns 2 votes again.
     playRound(t, [
@@ -412,7 +412,7 @@ describe("the fake of the game", () => {
       ["p3", "Sydney"],
       ["p4", "truth"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     // p1 and p4 tie at the top, so there is a sudden-death round; everyone guesses the truth.
     playRound(t, [
       ["p1", "truth"],
@@ -420,7 +420,7 @@ describe("the fake of the game", () => {
       ["p3", "truth"],
       ["p4", "truth"],
     ]);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     expect(t.state.bestFake).toHaveLength(1);
     const best = t.state.bestFake[0];
@@ -451,7 +451,7 @@ describe("the fake of the game", () => {
     t.voteFor("p1", truthIndexOf(t));
     t.voteFor("p2", indexOf(t, "fake decoy"));
     t.voteFor("p3", indexOf(t, "fake decoy"));
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     expect(t.state.bestFake).toHaveLength(1);
     const best = t.state.bestFake[0];
@@ -509,7 +509,7 @@ describe("the ceremony", () => {
     ]);
     expect(t.phase).toBe("Reveal");
     t.leave("p4");
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     const master = award(t, "master-bluffer");
     expect([...(master?.winnerNames ?? [])]).toEqual(["p4"]);
