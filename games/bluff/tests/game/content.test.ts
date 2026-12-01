@@ -3,8 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadPrompts, promptsFromArray } from "../../src/content/PromptRepository.js";
+import {
+  loadPrompts,
+  MAX_DECOYS,
+  type Prompt,
+  promptsFromArray,
+} from "../../src/content/PromptRepository.js";
 import { contentDir, loadContent, MIN_PROMPTS } from "../../src/loadContent.js";
+import { Table } from "./support.js";
 
 const REPO_CONTENT = join(import.meta.dirname, "..", "..", "content", "prompts");
 
@@ -107,5 +113,162 @@ describe("loadContent", () => {
     const prompts = await loadContent(REPO_CONTENT);
     expect(prompts.all().length).toBe(20);
     expect(prompts.byId("most-time-zones")?.truth).toBe("France");
+  });
+});
+
+const family = (id: string, overrides: Partial<Prompt> = {}): Prompt => ({
+  id,
+  question: `Question ${id}?`,
+  truth: `Answer ${id}`,
+  ...overrides,
+});
+
+describe("prompt schema extras", () => {
+  it("loads a prompt with rating, aliases, decoys and source", async () => {
+    await writePacks([
+      "a.jsonc",
+      packText("alpha", [
+        family("a1", {
+          rating: "mature",
+          aliases: ["12"],
+          decoys: ["thirteen", "eleven"],
+          source: "A museum page",
+        }),
+      ]),
+    ]);
+    const repo = await loadPrompts(dir);
+    const prompt = repo.byId("a1");
+    expect(prompt?.rating).toBe("mature");
+    expect(prompt?.aliases).toEqual(["12"]);
+    expect(prompt?.decoys).toEqual(["thirteen", "eleven"]);
+    expect(prompt?.source).toBe("A museum page");
+  });
+
+  it("defaults rating to family and aliases/decoys to empty when absent", async () => {
+    await writePacks(["a.jsonc", packText("alpha", [prompt("a1")])]);
+    const repo = await loadPrompts(dir);
+    expect(repo.byId("a1")).toMatchObject({ rating: "family", aliases: [], decoys: [] });
+    expect(repo.byId("a1")?.source).toBeUndefined();
+  });
+
+  it("still loads a prompt without source", async () => {
+    await writePacks(["a.jsonc", packText("alpha", [family("a1", { rating: "family" })])]);
+    await expect(loadPrompts(dir)).resolves.toBeDefined();
+  });
+
+  it("refuses an empty alias naming the file and prompt id", async () => {
+    await writePacks(["a.jsonc", packText("alpha", [family("a1", { aliases: [""] })])]);
+    await expect(loadPrompts(dir)).rejects.toThrow('a.jsonc: prompt "a1" has an empty alias');
+  });
+
+  it("refuses an empty decoy naming the file and prompt id", async () => {
+    await writePacks(["a.jsonc", packText("alpha", [family("a1", { decoys: [" "] })])]);
+    await expect(loadPrompts(dir)).rejects.toThrow('a.jsonc: prompt "a1" has an empty decoy');
+  });
+
+  it("refuses more than the maximum decoys naming the file and prompt id", async () => {
+    const decoys = Array.from({ length: MAX_DECOYS + 1 }, (_, i) => `d${i + 1}`);
+    await writePacks(["a.jsonc", packText("alpha", [family("a1", { decoys })])]);
+    await expect(loadPrompts(dir)).rejects.toThrow(
+      `a.jsonc: prompt "a1" has ${MAX_DECOYS + 1} decoys; the maximum is ${MAX_DECOYS}`,
+    );
+  });
+
+  it("refuses a decoy equal to the truth, case-insensitively", async () => {
+    await writePacks([
+      "a.jsonc",
+      packText("alpha", [family("a1", { truth: "France", decoys: ["france"] })]),
+    ]);
+    await expect(loadPrompts(dir)).rejects.toThrow(
+      'a.jsonc: prompt "a1" has a decoy equal to the truth',
+    );
+  });
+
+  it("refuses a decoy equal to an alias", async () => {
+    await writePacks([
+      "a.jsonc",
+      packText("alpha", [family("a1", { truth: "twelve", aliases: ["12"], decoys: ["12"] })]),
+    ]);
+    await expect(loadPrompts(dir)).rejects.toThrow(
+      'a.jsonc: prompt "a1" has a decoy equal to an alias',
+    );
+  });
+
+  it("refuses a bad rating value", async () => {
+    await writePacks([
+      "a.jsonc",
+      packText("alpha", [{ id: "a1", question: "Q?", truth: "A", rating: "extreme" }]),
+    ]);
+    await expect(loadPrompts(dir)).rejects.toThrow("failed validation");
+  });
+});
+
+describe("PromptRepository pool", () => {
+  it("returns only family-rated prompts for family, everything for any", async () => {
+    const repo = promptsFromArray([
+      { id: "f1", question: "Q?", truth: "A", rating: "family" },
+      { id: "m1", question: "Q?", truth: "A", rating: "mature" },
+      { id: "f2", question: "Q?", truth: "A", rating: "family" },
+    ]);
+    expect(repo.pool("family").map((p) => p.id)).toEqual(["f1", "f2"]);
+    expect(repo.pool("any").map((p) => p.id)).toEqual(["f1", "m1", "f2"]);
+  });
+});
+
+describe("loadContent family floor", () => {
+  it("refuses fewer than MIN_PROMPTS family-rated prompts, naming the dir", async () => {
+    const prompts = Array.from({ length: MIN_PROMPTS }, (_, i) => family(`p${i}`));
+    prompts[0] = family("p0", { rating: "mature" });
+    await writePacks(["a.jsonc", packText("alpha", prompts)]);
+    await expect(loadContent(dir)).rejects.toThrow(
+      `Need at least ${MIN_PROMPTS} family-rated prompts in ${dir}, found ${MIN_PROMPTS - 1}`,
+    );
+  });
+});
+
+describe("contentRating draw", () => {
+  const MIXED_PROMPTS = [
+    { id: "f1", question: "Family one?", truth: "one", rating: "family" as const },
+    { id: "f2", question: "Family two?", truth: "two", rating: "family" as const },
+    { id: "f3", question: "Family three?", truth: "three", rating: "family" as const },
+    { id: "f4", question: "Family four?", truth: "four", rating: "family" as const },
+    { id: "m1", question: "Mature one?", truth: "five", rating: "mature" as const },
+  ];
+
+  const playRound = (t: Table): void => {
+    t.submitFake("p1", "fake one");
+    t.submitFake("p2", "fake two");
+    t.submitFake("p3", "fake three");
+    t.submitFake("p4", "fake four");
+    for (const voter of ["p1", "p2", "p3", "p4"]) {
+      const index = t.state.choices.findIndex((o) => t.priv.optionAuthor.get(o.id) !== voter);
+      t.act(voter, "CAST_VOTE", { optionId: t.state.choices[index]?.id ?? "" });
+    }
+    t.tick(15_000);
+  };
+
+  it("never draws a mature prompt when contentRating is family", () => {
+    const t = Table.started({
+      prompts: MIXED_PROMPTS,
+      options: { contentRating: "family", rounds: 6 },
+    });
+    for (let round = 0; round < 6; ++round) {
+      expect(t.phase).toBe("Writing");
+      expect(t.state.promptText).not.toBe("Mature one?");
+      playRound(t);
+    }
+  });
+
+  it("draws mature prompts when contentRating is any", () => {
+    const t = Table.started({
+      prompts: MIXED_PROMPTS,
+      options: { contentRating: "any", rounds: 5 },
+    });
+    const drawn = new Set<string>();
+    for (let round = 0; round < 5; ++round) {
+      drawn.add(t.state.promptText);
+      if (round < 4) playRound(t);
+    }
+    expect(drawn.has("Mature one?")).toBe(true);
   });
 });

@@ -18,13 +18,14 @@ export interface TableConfig {
   options?: Partial<BluffOptions>;
   seed?: number;
   seats?: Partial<PlayerInfo>[];
+  prompts?: Prompt[];
 }
 
 /** A room driven through the real runtime and the real state schema, with a manual clock. */
 export class Table extends TestTable<BluffState, BluffPrivate, BluffOptions> {
   constructor(config: TableConfig = {}) {
     super({
-      definition: createBluffGame({ prompts: promptsFromArray(FIXTURE_PROMPTS) }),
+      definition: createBluffGame({ prompts: promptsFromArray(config.prompts ?? FIXTURE_PROMPTS) }),
       state: new BluffState(),
       options: BluffOptionsSchema.parse(config.options ?? {}),
       players: config.players ?? 4,

@@ -7,6 +7,8 @@ export const BluffOptionsSchema = z.object({
   votingSeconds: z.number().int().min(5).max(120).default(30),
   revealSeconds: z.number().int().min(1).max(60).default(15),
   filterLevel: z.enum(["off", "moderate", "strict"]).default("moderate"),
+  /** Which prompts a game may offer: "any" includes mature ones, "family" never does. */
+  contentRating: z.enum(["any", "family"]).default("any"),
 });
 
 export type BluffOptions = z.output<typeof BluffOptionsSchema>;

@@ -46,7 +46,11 @@ export class Round {
 
   /** Draws the next unused prompt; the pool wraps around when exhausted. */
   drawPrompt(): void {
-    const { items } = drawPool(this.ctx.priv.prompts.all(), this.ctx.priv.usedPromptIds, 1);
+    const { items } = drawPool(
+      this.ctx.priv.prompts.pool(this.ctx.options.contentRating),
+      this.ctx.priv.usedPromptIds,
+      1,
+    );
     const prompt = required(items[0], "drawn prompt");
     this.ctx.priv.usedPromptIds.add(prompt.id);
     this.ctx.priv.currentPromptId = prompt.id;
