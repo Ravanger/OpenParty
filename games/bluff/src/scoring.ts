@@ -1,5 +1,4 @@
-export const GUESS_POINTS = 2;
-export const FOOL_POINTS = 1;
+import { FOOL_POINTS, GUESS_POINTS } from "./options.js";
 
 /** One player's take from a single round of bluffing. */
 export interface RoundAward {

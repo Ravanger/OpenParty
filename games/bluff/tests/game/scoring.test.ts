@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FOOL_POINTS, GUESS_POINTS, settleRound } from "../../src/scoring.js";
+import { FOOL_POINTS, GUESS_POINTS } from "../../src/options.js";
+import { settleRound } from "../../src/scoring.js";
 import { RevealEntry } from "../../src/state.js";
 
 const T = "truth";

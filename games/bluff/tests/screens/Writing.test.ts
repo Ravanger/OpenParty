@@ -1,11 +1,37 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ANSWER_MAX_LENGTH } from "../../src/actionNames.js";
 import Writing from "../../ui/screens/Writing.svelte";
 import { addSeat, connectedClient } from "../helpers/client.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+// The shared sheet auto-opens once per browser; pre-mark the seen flag so the reminder
+// button path is what these tests drive. Auto-open itself is tested in game-ui.
+beforeEach(() => {
+  localStorage.setItem("bluff.howToPlaySeen", "1");
+});
+
+describe("How to play reminder", () => {
+  it("shows a one-line reminder and reopens the sheet from there", async () => {
+    const c = connectedClient({}, "Writing");
+    render(Writing, { manager: c.manager });
+    // one-line reminder in the heading area, with the shared button reopening the sheet
+    expect(screen.getByText(/new to the game/i)).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "How to play" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Write a lie" })).toBeInTheDocument();
+  });
+
+  it("hides the reminder and the sheet on the TV", () => {
+    const c = connectedClient({}, "Writing");
+    c.state.players.delete(c.manager.playerId);
+    render(Writing, { manager: c.manager });
+    expect(screen.queryByRole("button", { name: "How to play" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "How to play" })).not.toBeInTheDocument();
+  });
 });
 
 describe("Writing screen", () => {

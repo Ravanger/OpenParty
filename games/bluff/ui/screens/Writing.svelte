@@ -1,13 +1,24 @@
 <script lang="ts">
-import { ActionBar, DraftBox, PhaseTimer, ProgressStrip, ScreenTitle } from "@openparty/game-ui/components";
+import {
+  ActionBar,
+  DraftBox,
+  HowToPlay,
+  HowToPlayButton,
+  PhaseTimer,
+  ProgressStrip,
+  ScreenTitle,
+} from "@openparty/game-ui/components";
 import { untrack } from "svelte";
 import { ANSWER_MAX_LENGTH } from "../../src/actionNames.js";
+import { createHowToPlay, howToPlaySteps } from "../howToPlay.js";
 import type { BluffManager } from "../manager.js";
 import { WritingViewModel } from "../viewmodels/WritingViewModel.js";
 
 const { manager }: { manager: BluffManager } = $props();
 
 const vm = untrack(() => new WritingViewModel(manager));
+const howToPlay = untrack(() => createHowToPlay(manager));
+const steps = $derived(howToPlaySteps(manager.state));
 let text = $state("");
 let lockedIn = $state("");
 
@@ -24,6 +35,10 @@ async function submit(): Promise<void> {
 
 <div class="writing stack">
   <ScreenTitle title={vm.prompt || "…"} hint={vm.roundLabel} />
+  {#if !manager.isSpectator}
+    <p class="reminder">New to the game? <HowToPlayButton vm={howToPlay} /></p>
+    <HowToPlay vm={howToPlay} {steps} />
+  {/if}
   {#if vm.suddenDeath}
     <p class="sudden-death" role="status">Sudden death — one more round, only the contenders score</p>
   {/if}
@@ -73,6 +88,18 @@ async function submit(): Promise<void> {
 <style>
 .writing {
   gap: 1rem;
+}
+
+.reminder {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: calc(var(--fs-3) * var(--scale, 1));
+  text-align: center;
+}
+
+.reminder :global(.btn) {
+  margin-left: 0.25rem;
 }
 
 .watching {

@@ -19,6 +19,11 @@ export const BluffOptionsSchema = z.object({
   suddenDeath: z.boolean().default(true),
 });
 
+/** Flat points for guessing the truth in a round. */
+export const GUESS_POINTS = 2;
+/** Flat points for a fake's author per player the fake fooled. */
+export const FOOL_POINTS = 1;
+
 export type BluffOptions = z.output<typeof BluffOptionsSchema>;
 
 /** The parsed schema defaults; the client falls back to these when `state.options` is missing. */

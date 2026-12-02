@@ -1,6 +1,6 @@
 import { ReplayViewer } from "@openparty/game-ui/components";
 import { ErrorCode } from "@openparty/shared";
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BluffState } from "../../src/state.js";
 import ReplayApp from "../../ui/ReplayApp.svelte";
@@ -21,6 +21,13 @@ function openBundle(text: string): void {
 const renderViewer = () =>
   render(ReplayViewer, { screens: PHASE_SCREENS, stateClass: BluffState, title: "Bluff replay" });
 
+/** The viewer's own nav button — the screens' rules carousel renders a same-named button. */
+function viewerButton(name: "Next" | "Previous") {
+  const footer = document.querySelector("footer.controls") as HTMLElement | null;
+  if (footer === null) throw new Error("viewer footer missing");
+  return within(footer).getByRole("button", { name });
+}
+
 describe("Replay viewer", () => {
   it("renders every phase of a real played game read-only through the game's screens", async () => {
     renderViewer();
@@ -35,27 +42,27 @@ describe("Replay viewer", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 
     // Writing: the drawn prompt in the title, the spectator line, no draft box
-    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await fireEvent.click(viewerButton("Next"));
     expect(
       await screen.findByText("Which fish can climb mangrove trees using its fins?"),
     ).toBeInTheDocument();
     expect(screen.getByText("Watch the fakes come in.")).toBeInTheDocument();
 
     // Voting: the tv grid lists every option with no author (no leak yet)
-    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await fireEvent.click(viewerButton("Next"));
     expect(await screen.findByText("Watch the votes land.")).toBeInTheDocument();
     expect(screen.getByText("a confident fake from Cid")).toBeInTheDocument();
     expect(screen.getByText("the mudskipper")).toBeInTheDocument();
     expect(screen.queryByText(/by (Cid|Ann|Ben|Dee)/)).not.toBeInTheDocument();
 
     // Reveal: the truth chip, the author/vote meta line, the staged results
-    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await fireEvent.click(viewerButton("Next"));
     expect(await screen.findByText("THE TRUTH")).toBeInTheDocument();
     expect(screen.getByText("the mudskipper")).toBeInTheDocument();
     expect(screen.getByText("Cid · 1 vote")).toBeInTheDocument();
 
     // Results: headline, ceremony and standings, all read-only
-    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await fireEvent.click(viewerButton("Next"));
     expect(await screen.findByText("Dee wins with 6 points!")).toBeInTheDocument();
     expect(screen.getByLabelText("Fake of the game")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Standings" })).toBeInTheDocument();
