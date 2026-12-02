@@ -67,6 +67,10 @@ bun run demo                   # this package's `demo` script; from the repo roo
 
 You answer by typing: a fake at the writing prompt (`/q` quits it), a number for your vote, `q` at any menu.
 
+## Replay
+
+A finished game can be exported from the Results screen (host, `Export replay` button): the bundle downloads as `bluff-replay.json`. Opening the client with `?replay` skips the lobby entirely and mounts the shared replay viewer — the bundle steps through every phase read-only, with the game's own screens, and no server connection is opened.
+
 ## Running the tests
 
 ```sh

@@ -3,6 +3,7 @@ import { plural } from "@openparty/game-ui";
 import {
   ActionBar,
   Confetti,
+  ExportReplayButton,
   PlayerSticker,
   Podium,
   StatusPanel,
@@ -81,6 +82,7 @@ const isWinner = (player: ScoreRow): boolean =>
       <button type="button" class="btn btn--primary btn--big" onclick={() => void vm.playAgain()}>
         Play again
       </button>
+      <ExportReplayButton manager={manager} />
     </ActionBar>
   {:else}
     <StatusPanel tone="wait" title="Waiting for the host" />

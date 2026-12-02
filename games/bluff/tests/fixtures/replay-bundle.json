@@ -1,0 +1,852 @@
+{
+  "bundleVersion": 1,
+  "name": "Bluff",
+  "frameworkVersion": "0.1.0",
+  "gameVersion": "1",
+  "contentHash": "",
+  "log": {
+    "header": {
+      "seed": [4030315929, 4003017381, 878805189, 1680227533],
+      "game": "Bluff",
+      "version": "1",
+      "protocolVersion": 1,
+      "startedAt": 1796185161761
+    },
+    "entries": [
+      {
+        "seq": 1,
+        "t": 1796185161761,
+        "phase": "Lobby",
+        "kind": "enter"
+      },
+      {
+        "seq": 2,
+        "t": 1796185161771,
+        "phase": "Lobby",
+        "kind": "roster-change"
+      },
+      {
+        "seq": 3,
+        "t": 1796185161779,
+        "phase": "Lobby",
+        "kind": "roster-change"
+      },
+      {
+        "seq": 4,
+        "t": 1796185161781,
+        "phase": "Lobby",
+        "kind": "roster-change"
+      },
+      {
+        "seq": 5,
+        "t": 1796185161783,
+        "phase": "Lobby",
+        "kind": "roster-change"
+      },
+      {
+        "seq": 6,
+        "t": 1796185161784,
+        "phase": "Lobby",
+        "kind": "roster-change"
+      },
+      {
+        "seq": 7,
+        "t": 1796185161785,
+        "phase": "Lobby",
+        "kind": "roster-change"
+      },
+      {
+        "seq": 8,
+        "t": 1796185161786,
+        "phase": "Lobby",
+        "kind": "roster-change"
+      },
+      {
+        "seq": 9,
+        "t": 1796185161787,
+        "phase": "Lobby",
+        "kind": "roster-change"
+      },
+      {
+        "seq": 10,
+        "t": 1796185161788,
+        "phase": "Lobby",
+        "kind": "action",
+        "actionType": "START_GAME",
+        "senderId": "player-1",
+        "payload": {}
+      },
+      {
+        "seq": 11,
+        "t": 1796185161788,
+        "phase": "Lobby",
+        "kind": "transition",
+        "from": "Lobby",
+        "to": "Writing"
+      },
+      {
+        "seq": 12,
+        "t": 1796185161789,
+        "phase": "Writing",
+        "kind": "enter"
+      },
+      {
+        "seq": 13,
+        "t": 1796185161809,
+        "phase": "Writing",
+        "kind": "action",
+        "actionType": "SUBMIT_FAKE",
+        "senderId": "player-1",
+        "payload": {
+          "text": "a confident fake from Ann"
+        }
+      },
+      {
+        "seq": 14,
+        "t": 1796185161811,
+        "phase": "Writing",
+        "kind": "action",
+        "actionType": "SUBMIT_FAKE",
+        "senderId": "player-2",
+        "payload": {
+          "text": "a confident fake from Ben"
+        }
+      },
+      {
+        "seq": 15,
+        "t": 1796185161811,
+        "phase": "Writing",
+        "kind": "action",
+        "actionType": "SUBMIT_FAKE",
+        "senderId": "player-3",
+        "payload": {
+          "text": "a confident fake from Cid"
+        }
+      },
+      {
+        "seq": 16,
+        "t": 1796185161811,
+        "phase": "Writing",
+        "kind": "action",
+        "actionType": "SUBMIT_FAKE",
+        "senderId": "player-4",
+        "payload": {
+          "text": "a confident fake from Dee"
+        }
+      },
+      {
+        "seq": 17,
+        "t": 1796185161811,
+        "phase": "Writing",
+        "kind": "transition",
+        "from": "Writing",
+        "to": "Voting"
+      },
+      {
+        "seq": 18,
+        "t": 1796185161812,
+        "phase": "Voting",
+        "kind": "enter"
+      },
+      {
+        "seq": 19,
+        "t": 1796185161860,
+        "phase": "Voting",
+        "kind": "action",
+        "actionType": "CAST_VOTE",
+        "senderId": "player-1",
+        "payload": {
+          "optionId": "dadabfa6-fbb1-4adf-b083-72f8f37e7707"
+        }
+      },
+      {
+        "seq": 20,
+        "t": 1796185161860,
+        "phase": "Voting",
+        "kind": "action",
+        "actionType": "CAST_VOTE",
+        "senderId": "player-2",
+        "payload": {
+          "optionId": "3a910072-0869-47d8-aa9d-93e0d79d71e2"
+        }
+      },
+      {
+        "seq": 21,
+        "t": 1796185161860,
+        "phase": "Voting",
+        "kind": "action",
+        "actionType": "CAST_VOTE",
+        "senderId": "player-3",
+        "payload": {
+          "optionId": "c846b5ee-3e5a-4dbb-b543-4a7100a2c68d"
+        }
+      },
+      {
+        "seq": 22,
+        "t": 1796185161860,
+        "phase": "Voting",
+        "kind": "action",
+        "actionType": "CAST_VOTE",
+        "senderId": "player-4",
+        "payload": {
+          "optionId": "fc295a39-ffad-4082-9430-8026c3d1dcc3"
+        }
+      },
+      {
+        "seq": 23,
+        "t": 1796185161860,
+        "phase": "Voting",
+        "kind": "transition",
+        "from": "Voting",
+        "to": "Reveal"
+      },
+      {
+        "seq": 24,
+        "t": 1796185161861,
+        "phase": "Reveal",
+        "kind": "enter"
+      },
+      {
+        "seq": 25,
+        "t": 1796185162859,
+        "phase": "Reveal",
+        "kind": "timeout"
+      },
+      {
+        "seq": 26,
+        "t": 1796185162859,
+        "phase": "Reveal",
+        "kind": "transition",
+        "from": "Reveal",
+        "to": "Results"
+      },
+      {
+        "seq": 27,
+        "t": 1796185162860,
+        "phase": "Results",
+        "kind": "enter"
+      },
+      {
+        "seq": 28,
+        "t": 1796185162864,
+        "phase": "Results",
+        "kind": "action",
+        "actionType": "PLAY_AGAIN",
+        "senderId": "player-1",
+        "payload": {}
+      },
+      {
+        "seq": 29,
+        "t": 1796185162864,
+        "phase": "Results",
+        "kind": "transition",
+        "from": "Results",
+        "to": "Lobby"
+      },
+      {
+        "seq": 30,
+        "t": 1796185162865,
+        "phase": "Lobby",
+        "kind": "enter"
+      }
+    ],
+    "roster": [
+      {
+        "id": "player-1",
+        "isConnected": true,
+        "isReady": true,
+        "isActive": true
+      },
+      {
+        "id": "player-2",
+        "isConnected": true,
+        "isReady": true,
+        "isActive": true
+      },
+      {
+        "id": "player-3",
+        "isConnected": true,
+        "isReady": true,
+        "isActive": true
+      },
+      {
+        "id": "player-4",
+        "isConnected": true,
+        "isReady": true,
+        "isActive": true
+      }
+    ]
+  },
+  "snapshots": [
+    {
+      "seq": 11,
+      "phase": "Lobby",
+      "state": {
+        "promptText": "",
+        "roundNumber": 0,
+        "totalRounds": 0,
+        "choices": [],
+        "truthRevealedId": "",
+        "votesCast": 0,
+        "votesExpected": 0,
+        "progress": {},
+        "results": [],
+        "scoreboard": [],
+        "awards": [],
+        "bestFake": [],
+        "rejectedTexts": 0,
+        "suddenDeath": false,
+        "phase": "Lobby",
+        "roomCode": "KFVX",
+        "phaseEndsAt": 0,
+        "phaseDurationMs": 0,
+        "pausedAt": 0,
+        "serverNow": 1796185161758,
+        "spectatorCount": 0,
+        "options": "{\"rounds\":1,\"writingSeconds\":45,\"votingSeconds\":30,\"revealSeconds\":1,\"filterLevel\":\"moderate\",\"contentRating\":\"any\",\"houseDecoys\":true,\"finalRoundMultiplier\":2,\"perfectBluffBonus\":2,\"suddenDeath\":false}",
+        "notice": "",
+        "minPlayers": 3,
+        "maxPlayers": 8,
+        "canStart": true,
+        "players": {
+          "player-1": {
+            "id": "player-1",
+            "name": "Ann",
+            "role": "host",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-2": {
+            "id": "player-2",
+            "name": "Ben",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-3": {
+            "id": "player-3",
+            "name": "Cid",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-4": {
+            "id": "player-4",
+            "name": "Dee",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          }
+        }
+      }
+    },
+    {
+      "seq": 17,
+      "phase": "Writing",
+      "state": {
+        "promptText": "Which fish can climb mangrove trees using its fins?",
+        "roundNumber": 1,
+        "totalRounds": 1,
+        "choices": [],
+        "truthRevealedId": "",
+        "votesCast": 0,
+        "votesExpected": 0,
+        "progress": {
+          "player-1": true,
+          "player-2": true,
+          "player-3": true,
+          "player-4": true
+        },
+        "results": [],
+        "scoreboard": [],
+        "awards": [],
+        "bestFake": [],
+        "rejectedTexts": 0,
+        "suddenDeath": false,
+        "phase": "Writing",
+        "roomCode": "KFVX",
+        "phaseEndsAt": 1796185206789,
+        "phaseDurationMs": 45000,
+        "pausedAt": 0,
+        "serverNow": 1796185161758,
+        "spectatorCount": 0,
+        "options": "{\"rounds\":1,\"writingSeconds\":45,\"votingSeconds\":30,\"revealSeconds\":1,\"filterLevel\":\"moderate\",\"contentRating\":\"any\",\"houseDecoys\":true,\"finalRoundMultiplier\":2,\"perfectBluffBonus\":2,\"suddenDeath\":false}",
+        "notice": "",
+        "minPlayers": 3,
+        "maxPlayers": 8,
+        "canStart": false,
+        "players": {
+          "player-1": {
+            "id": "player-1",
+            "name": "Ann",
+            "role": "host",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-2": {
+            "id": "player-2",
+            "name": "Ben",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-3": {
+            "id": "player-3",
+            "name": "Cid",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-4": {
+            "id": "player-4",
+            "name": "Dee",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          }
+        }
+      }
+    },
+    {
+      "seq": 23,
+      "phase": "Voting",
+      "state": {
+        "promptText": "Which fish can climb mangrove trees using its fins?",
+        "roundNumber": 1,
+        "totalRounds": 1,
+        "choices": [
+          {
+            "id": "dadabfa6-fbb1-4adf-b083-72f8f37e7707",
+            "text": "a confident fake from Cid",
+            "votes": 0,
+            "authorName": ""
+          },
+          {
+            "id": "3a910072-0869-47d8-aa9d-93e0d79d71e2",
+            "text": "a confident fake from Ann",
+            "votes": 0,
+            "authorName": ""
+          },
+          {
+            "id": "c1bae3ab-ea11-4e84-8084-bce6292e8129",
+            "text": "a confident fake from Ben",
+            "votes": 0,
+            "authorName": ""
+          },
+          {
+            "id": "c846b5ee-3e5a-4dbb-b543-4a7100a2c68d",
+            "text": "a confident fake from Dee",
+            "votes": 0,
+            "authorName": ""
+          },
+          {
+            "id": "fc295a39-ffad-4082-9430-8026c3d1dcc3",
+            "text": "the mudskipper",
+            "votes": 0,
+            "authorName": ""
+          }
+        ],
+        "truthRevealedId": "",
+        "votesCast": 4,
+        "votesExpected": 4,
+        "progress": {
+          "player-1": true,
+          "player-2": true,
+          "player-3": true,
+          "player-4": true
+        },
+        "results": [],
+        "scoreboard": [],
+        "awards": [],
+        "bestFake": [],
+        "rejectedTexts": 0,
+        "suddenDeath": false,
+        "phase": "Voting",
+        "roomCode": "KFVX",
+        "phaseEndsAt": 1796185191812,
+        "phaseDurationMs": 30000,
+        "pausedAt": 0,
+        "serverNow": 1796185161758,
+        "spectatorCount": 0,
+        "options": "{\"rounds\":1,\"writingSeconds\":45,\"votingSeconds\":30,\"revealSeconds\":1,\"filterLevel\":\"moderate\",\"contentRating\":\"any\",\"houseDecoys\":true,\"finalRoundMultiplier\":2,\"perfectBluffBonus\":2,\"suddenDeath\":false}",
+        "notice": "",
+        "minPlayers": 3,
+        "maxPlayers": 8,
+        "canStart": false,
+        "players": {
+          "player-1": {
+            "id": "player-1",
+            "name": "Ann",
+            "role": "host",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-2": {
+            "id": "player-2",
+            "name": "Ben",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-3": {
+            "id": "player-3",
+            "name": "Cid",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-4": {
+            "id": "player-4",
+            "name": "Dee",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          }
+        }
+      }
+    },
+    {
+      "seq": 26,
+      "phase": "Reveal",
+      "state": {
+        "promptText": "Which fish can climb mangrove trees using its fins?",
+        "roundNumber": 1,
+        "totalRounds": 1,
+        "choices": [
+          {
+            "id": "dadabfa6-fbb1-4adf-b083-72f8f37e7707",
+            "text": "a confident fake from Cid",
+            "votes": 1,
+            "authorName": "Cid"
+          },
+          {
+            "id": "3a910072-0869-47d8-aa9d-93e0d79d71e2",
+            "text": "a confident fake from Ann",
+            "votes": 1,
+            "authorName": "Ann"
+          },
+          {
+            "id": "c1bae3ab-ea11-4e84-8084-bce6292e8129",
+            "text": "a confident fake from Ben",
+            "votes": 0,
+            "authorName": "Ben"
+          },
+          {
+            "id": "c846b5ee-3e5a-4dbb-b543-4a7100a2c68d",
+            "text": "a confident fake from Dee",
+            "votes": 1,
+            "authorName": "Dee"
+          },
+          {
+            "id": "fc295a39-ffad-4082-9430-8026c3d1dcc3",
+            "text": "the mudskipper",
+            "votes": 1,
+            "authorName": "The game"
+          }
+        ],
+        "truthRevealedId": "fc295a39-ffad-4082-9430-8026c3d1dcc3",
+        "votesCast": 4,
+        "votesExpected": 4,
+        "progress": {
+          "player-1": true,
+          "player-2": true,
+          "player-3": true,
+          "player-4": true
+        },
+        "results": [
+          {
+            "playerId": "player-3",
+            "name": "Cid",
+            "roundPoints": 2,
+            "fooledCount": 1,
+            "guessedTruth": false,
+            "perfectBluff": false
+          },
+          {
+            "playerId": "player-1",
+            "name": "Ann",
+            "roundPoints": 2,
+            "fooledCount": 1,
+            "guessedTruth": false,
+            "perfectBluff": false
+          },
+          {
+            "playerId": "player-4",
+            "name": "Dee",
+            "roundPoints": 6,
+            "fooledCount": 1,
+            "guessedTruth": true,
+            "perfectBluff": false
+          }
+        ],
+        "scoreboard": [
+          {
+            "playerId": "player-4",
+            "name": "Dee",
+            "score": 6,
+            "hasLeft": false
+          },
+          {
+            "playerId": "player-1",
+            "name": "Ann",
+            "score": 2,
+            "hasLeft": false
+          },
+          {
+            "playerId": "player-3",
+            "name": "Cid",
+            "score": 2,
+            "hasLeft": false
+          },
+          {
+            "playerId": "player-2",
+            "name": "Ben",
+            "score": 0,
+            "hasLeft": false
+          }
+        ],
+        "awards": [],
+        "bestFake": [],
+        "rejectedTexts": 0,
+        "suddenDeath": false,
+        "phase": "Reveal",
+        "roomCode": "KFVX",
+        "phaseEndsAt": 1796185162861,
+        "phaseDurationMs": 1000,
+        "pausedAt": 0,
+        "serverNow": 1796185162759,
+        "spectatorCount": 0,
+        "options": "{\"rounds\":1,\"writingSeconds\":45,\"votingSeconds\":30,\"revealSeconds\":1,\"filterLevel\":\"moderate\",\"contentRating\":\"any\",\"houseDecoys\":true,\"finalRoundMultiplier\":2,\"perfectBluffBonus\":2,\"suddenDeath\":false}",
+        "notice": "",
+        "minPlayers": 3,
+        "maxPlayers": 8,
+        "canStart": false,
+        "players": {
+          "player-1": {
+            "id": "player-1",
+            "name": "Ann",
+            "role": "host",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-2": {
+            "id": "player-2",
+            "name": "Ben",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-3": {
+            "id": "player-3",
+            "name": "Cid",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-4": {
+            "id": "player-4",
+            "name": "Dee",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          }
+        }
+      }
+    },
+    {
+      "seq": 29,
+      "phase": "Results",
+      "state": {
+        "promptText": "Which fish can climb mangrove trees using its fins?",
+        "roundNumber": 1,
+        "totalRounds": 1,
+        "choices": [
+          {
+            "id": "dadabfa6-fbb1-4adf-b083-72f8f37e7707",
+            "text": "a confident fake from Cid",
+            "votes": 1,
+            "authorName": "Cid"
+          },
+          {
+            "id": "3a910072-0869-47d8-aa9d-93e0d79d71e2",
+            "text": "a confident fake from Ann",
+            "votes": 1,
+            "authorName": "Ann"
+          },
+          {
+            "id": "c1bae3ab-ea11-4e84-8084-bce6292e8129",
+            "text": "a confident fake from Ben",
+            "votes": 0,
+            "authorName": "Ben"
+          },
+          {
+            "id": "c846b5ee-3e5a-4dbb-b543-4a7100a2c68d",
+            "text": "a confident fake from Dee",
+            "votes": 1,
+            "authorName": "Dee"
+          },
+          {
+            "id": "fc295a39-ffad-4082-9430-8026c3d1dcc3",
+            "text": "the mudskipper",
+            "votes": 1,
+            "authorName": "The game"
+          }
+        ],
+        "truthRevealedId": "fc295a39-ffad-4082-9430-8026c3d1dcc3",
+        "votesCast": 4,
+        "votesExpected": 4,
+        "progress": {
+          "player-1": true,
+          "player-2": true,
+          "player-3": true,
+          "player-4": true
+        },
+        "results": [
+          {
+            "playerId": "player-3",
+            "name": "Cid",
+            "roundPoints": 2,
+            "fooledCount": 1,
+            "guessedTruth": false,
+            "perfectBluff": false
+          },
+          {
+            "playerId": "player-1",
+            "name": "Ann",
+            "roundPoints": 2,
+            "fooledCount": 1,
+            "guessedTruth": false,
+            "perfectBluff": false
+          },
+          {
+            "playerId": "player-4",
+            "name": "Dee",
+            "roundPoints": 6,
+            "fooledCount": 1,
+            "guessedTruth": true,
+            "perfectBluff": false
+          }
+        ],
+        "scoreboard": [
+          {
+            "playerId": "player-4",
+            "name": "Dee",
+            "score": 6,
+            "hasLeft": false
+          },
+          {
+            "playerId": "player-1",
+            "name": "Ann",
+            "score": 2,
+            "hasLeft": false
+          },
+          {
+            "playerId": "player-3",
+            "name": "Cid",
+            "score": 2,
+            "hasLeft": false
+          },
+          {
+            "playerId": "player-2",
+            "name": "Ben",
+            "score": 0,
+            "hasLeft": false
+          }
+        ],
+        "awards": [
+          {
+            "id": "master-bluffer",
+            "title": "Master Bluffer",
+            "winnerNames": ["Cid", "Ann", "Dee"],
+            "detail": "1 vote received"
+          },
+          {
+            "id": "bloodhound",
+            "title": "Bloodhound",
+            "winnerNames": ["Dee"],
+            "detail": "1 truth found"
+          },
+          {
+            "id": "quick-fibber",
+            "title": "Quick Fibber",
+            "winnerNames": ["Ann"],
+            "detail": "20 ms"
+          }
+        ],
+        "bestFake": [
+          {
+            "text": "a confident fake from Cid",
+            "authorId": "player-3",
+            "authorName": "Cid",
+            "promptText": "Which fish can climb mangrove trees using its fins?",
+            "votes": 1
+          }
+        ],
+        "rejectedTexts": 0,
+        "suddenDeath": false,
+        "phase": "Results",
+        "roomCode": "KFVX",
+        "phaseEndsAt": 0,
+        "phaseDurationMs": 0,
+        "pausedAt": 0,
+        "serverNow": 1796185162759,
+        "spectatorCount": 0,
+        "options": "{\"rounds\":1,\"writingSeconds\":45,\"votingSeconds\":30,\"revealSeconds\":1,\"filterLevel\":\"moderate\",\"contentRating\":\"any\",\"houseDecoys\":true,\"finalRoundMultiplier\":2,\"perfectBluffBonus\":2,\"suddenDeath\":false}",
+        "notice": "",
+        "minPlayers": 3,
+        "maxPlayers": 8,
+        "canStart": false,
+        "players": {
+          "player-1": {
+            "id": "player-1",
+            "name": "Ann",
+            "role": "host",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-2": {
+            "id": "player-2",
+            "name": "Ben",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-3": {
+            "id": "player-3",
+            "name": "Cid",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          },
+          "player-4": {
+            "id": "player-4",
+            "name": "Dee",
+            "role": "player",
+            "isReady": true,
+            "isConnected": true,
+            "isActive": true
+          }
+        }
+      }
+    }
+  ]
+}
