@@ -109,7 +109,7 @@ describe("Sudden death", () => {
     tiedAtTop(t);
     expect(t.phase).toBe("Reveal");
     t.tick(20_000);
-    // Tie between p3 and p4 (4 each) at the top; p1/p2 at 3 — sudden death.
+    // Tie between p3 and p4 (6 each) at the top; p1/p2 at 3 — sudden death.
     expect(t.phase).toBe("Writing");
     expect(t.state.roundNumber).toBe(3);
     expect(t.state.suddenDeath).toBe(true);
