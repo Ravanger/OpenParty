@@ -33,7 +33,7 @@ const isWinner = (player: ScoreRow): boolean =>
   {/if}
 
   <div class="head">
-    <h1>{vm.headline}</h1>
+    <h1 tabindex="-1">{vm.headline}</h1>
   </div>
 
   <div class="stage">

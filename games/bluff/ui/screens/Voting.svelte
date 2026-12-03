@@ -50,7 +50,7 @@ const meterPct = $derived(
     {#if vm.voted}
       <p class="locked-in" role="status">Your vote is locked in.</p>
     {/if}
-    <p class="progress" role="status">{`${vm.votesCast}/${vm.votesExpected} ${plural(vm.votesExpected, "vote")} in`}</p>
+    <p class="progress">{`${vm.votesCast}/${vm.votesExpected} ${plural(vm.votesExpected, "vote")} in`}</p>
   {/if}
 </div>
 

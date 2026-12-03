@@ -13,6 +13,16 @@ const addScore = (
   c.state.scoreboard.push(Object.assign(new ScoreEntry(), { playerId: id, name, score }));
 };
 
+describe("Results screen — focus", () => {
+  it("renders the headline as a focusable heading", () => {
+    const c = connectedClient({}, "Results");
+    addScore(c, "ann-12345", "Ann", 5);
+    render(Results, { manager: c.manager });
+    const heading = screen.getByRole("heading", { name: "Ann wins with 5 points!" });
+    expect(heading).toHaveAttribute("tabindex", "-1");
+  });
+});
+
 describe("Results screen", () => {
   const board = () => within(screen.getByRole("list", { name: "Standings" }));
 

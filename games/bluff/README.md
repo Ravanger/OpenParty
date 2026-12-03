@@ -71,6 +71,15 @@ You answer by typing: a fake at the writing prompt (`/q` quits it), a number for
 
 A finished game can be exported from the Results screen (host, `Export replay` button): the bundle downloads as `bluff-replay.json`. Opening the client with `?replay` skips the lobby entirely and mounts the shared replay viewer — the bundle steps through every phase read-only, with the game's own screens, and no server connection is opened.
 
+## Accessibility
+
+- Contrast: every `color`/`background` pair set in `ui/` meets WCAG AA (4.5:1 for text, 3:1 for large text), computed from the tokens of `ui/app.css` over the game-ui theme contract — enforced by `tests/contrast.test.ts` (checked pairs: the audit cannot pass with fewer than 6). Scope: pairs declared within the same rule are checked (no cascade), and values that do not resolve statically are skipped — nested variables, gradients, undefined custom properties.
+- Reduced motion: no `transition` or `animation` exists outside a `prefers-reduced-motion: no-preference` block anywhere in `ui/`, no Svelte motion directives exist, and the phase banner stays static under `reduce` (`display: grid; opacity: 1` — Bluff shows the stamp instead of hiding it) — enforced by `tests/reducedMotion.test.ts`. Scope: CSS declarations in `<style>` blocks; `scroll-behavior` is not used.
+- Focus: on an in-room phase change, focus moves to the new screen's main heading (`h1` or `h2`), every phase screen renders one with `tabindex="-1"` (ScreenTitle on Writing and Voting, the round heading on Reveal, the headline on Results), except on the initial mount and while a form field holds its own focus — enforced by `tests/App.test.ts`.
+- Screen readers: phase changes are announced through a persistent `role="log"`/`aria-live="polite"` region carrying the phase banner text; the visual banner stays `aria-hidden` (`tests/App.test.ts`). The vote is announced once, in the lock-in line (the running tally is plain text, not a live region), and the reveal result in one polite `role="log"` region — enforced by `tests/screens/Voting.test.ts` and `tests/screens/Reveal.test.ts`.
+- The own-option chip stays out of the accessible name: the visible "yours" is `aria-hidden` and an explicit `sr-only` descriptor ("This is your own") rides the button (`tests/screens/Voting.test.ts`).
+- TV: TV text scales through the contract's `--fs-*`/`--scale` tokens (no raw sizes in `main.tv` rules), the game contributes no `overflow` to `main.tv`, and the header and game view keep the overscan-safe viewport-relative padding (7vw/7vh, 7vw/6vh) — enforced by `tests/TvCss.test.ts`.
+
 ## Running the tests
 
 ```sh

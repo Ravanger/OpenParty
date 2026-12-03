@@ -57,6 +57,8 @@ export interface UiStrings {
   switchHint: string;
   /** The chip next to the player's own item in a ChoiceBoard. */
   yours: string;
+  /** Screen-reader text of the own-item chip in a ChoiceBoard. */
+  thisIsYours: string;
   /** Builds the DraftBox counter text from how many characters are still available. */
   charsLeft: (n: number) => string;
   /** Builds the Timer announcement for a given number of seconds left. */
@@ -148,6 +150,7 @@ export const defaultUiStrings: UiStrings = {
   pickedStamp: "VOTED!",
   switchHint: "psst… tap the other one to switch",
   yours: "yours",
+  thisIsYours: "This is your own",
   charsLeft: (n) => `${n} chars left`,
   secondsRemaining: (seconds) => `${seconds} seconds remaining`,
   nextUpIn: (seconds) => `Next up in ${seconds}s`,

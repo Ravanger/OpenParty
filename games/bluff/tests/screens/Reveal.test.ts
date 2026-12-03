@@ -54,6 +54,36 @@ describe("Reveal screen", () => {
     expect(screen.getByText("2 fooled")).toBeInTheDocument();
   });
 
+  it("announces the whole result in one polite live region", () => {
+    const c = connectedClient({}, "Reveal");
+    c.state.roundNumber = 1;
+    c.state.totalRounds = 3;
+    c.state.truthRevealedId = "o1";
+    c.state.choices.push(
+      Object.assign(new BluffOption(), {
+        id: "o1",
+        text: "Canberra",
+        authorName: "The game",
+        votes: 2,
+      }),
+      Object.assign(new BluffOption(), { id: "o2", text: "Sydney", authorName: "Ann", votes: 1 }),
+    );
+    c.state.results.push(
+      Object.assign(new RevealEntry(), {
+        playerId: "ann-12345",
+        name: "Ann",
+        roundPoints: 3,
+        fooledCount: 0,
+        guessedTruth: true,
+      }),
+    );
+    render(Reveal, { manager: c.manager });
+
+    const region = screen.getByRole("log", { name: "Reveal result" });
+    expect(region).toHaveTextContent("Canberra is the truth.");
+    expect(region).toHaveTextContent("Ann: guessed the truth (+3).");
+  });
+
   it("renders the round label as a focusable heading", () => {
     const c = connectedClient({}, "Reveal");
     c.state.roundNumber = 1;

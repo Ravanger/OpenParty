@@ -21,6 +21,41 @@ const addChoiceWithAuthor = (
   c.state.choices.push(Object.assign(new BluffOption(), { id, text, authorName }));
 };
 
+describe("Voting screen — announcement and chip", () => {
+  it("announces the vote in one polite message, not on every tally tick", () => {
+    const c = connectedClient({}, "Voting");
+    addChoice(c, "o1", "Canberra");
+    addChoice(c, "o2", "Sydney");
+    c.state.mine.set(
+      c.me.id,
+      Object.assign(new PlayerPrivate(), { myOptionId: "o1", myVote: "o2" }),
+    );
+    c.state.votesCast = 3;
+    c.state.votesExpected = 4;
+    const { container } = render(Voting, { manager: c.manager });
+
+    const lockedIn = screen.getByText(/your vote is locked in/i);
+    expect(lockedIn).toHaveAttribute("role", "status");
+    const tally = screen.getByText("3/4 votes in");
+    expect(tally).not.toHaveAttribute("role", "status");
+    expect(tally).not.toHaveAttribute("aria-live");
+    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
+  });
+
+  it("gives the own option a screen-reader description instead of a bare chip", () => {
+    const c = connectedClient({}, "Voting");
+    addChoice(c, "o1", "Canberra");
+    addChoice(c, "o2", "Sydney");
+    c.state.mine.set(c.me.id, Object.assign(new PlayerPrivate(), { myOptionId: "o1" }));
+    render(Voting, { manager: c.manager });
+
+    const own = screen.getByRole("button", { name: /canberra/i });
+    const chip = within(own).getByText("yours");
+    expect(chip).toHaveAttribute("aria-hidden", "true");
+    expect(within(own).getByText("This is your own")).toBeInTheDocument();
+  });
+});
+
 describe("Voting screen", () => {
   it("lists every choice and marks the player's own", () => {
     const c = connectedClient({}, "Voting");
