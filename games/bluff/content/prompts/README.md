@@ -24,9 +24,39 @@ One `.jsonc` file per pack, loaded in name order. Each pack is shaped:
 - Comments are allowed (JSONC) and ignored.
 - `aliases` and `decoys` must be non-empty strings once trimmed; a prompt may carry at most 6 decoys.
 - A decoy must not equal the truth or any alias (compared case-insensitively after trimming) — the truth is already what every player knows.
+- `question` is at most 200 characters; `truth` is at most 80 characters.
+- `source` is required on shipped prompts and must name where the fact came from (a book, a museum page, a standard).
+- The truth must not be contained in its own question (checked after `normalizeAnswer`).
+- Questions mix shapes (counts, years, names, "what is X called", "what was originally…") so the bot's shape classifier (#422) and players see more than one kind.
 
 **Family vs mature:** *family* prompts are safe for any audience. *Mature* prompts may cover adult themes (crime, sex, drugs, swearing) — still never hate or real private people. The `contentRating` option (`"any"` by default) decides what a game may offer; a `"family"`-rated room never draws a mature prompt. `loadContent` refuses to start with fewer than 6 family-rated prompts.
 
 **Source:** `source` is optional free text naming where the fact came from (a book, a museum page, a standard) so a disputed truth can be checked. Prompts added by #423/#424 must carry it.
 
-**Quality bar:** the truth must be surprising enough to sound fake. If most players already know the answer, there is nothing left to bluff — replace it.
+**Quality bar:** the truth must be surprising enough to sound fake. If most players already know the answer, there is nothing left to bluff — replace it. No disputed claims; every truth is checkable in a reliable source.
+
+## Shipped packs
+
+| Pack | Prompts |
+|---|---|
+| `animals` | tree-climber, bee-eyes, shark-bones, blue-blood, space-survivor, crab-legs, octopus-hearts, crocodile-heart, only-flying-mammal, largest-land-animal, pit-viper-infrared, praying-mantis-legs |
+| `geography` | most-time-zones, un-languages, most-lakes, one-syllable-state, deepest-lake, largest-island, most-people, smallest-continent, sahara-desert, everest-country, mariana-trench, smallest-country, most-countries |
+| `history` | shortest-war, paper-money, first-best-picture, moon-walkers, first-circumnavigation, berlin-wall-fall-1989, longest-us-president, wheel-invented, first-women-vote, wwii-end, abolish-slavery, earhart-first-solo-crossing |
+| `plants` | banana-plant, largest-flower, tallest-tree, largest-seed, corpse-flower, resurrection-plant, oldest-living-tree, nightshade-potato |
+| `surprises` | baby-bones, fastest-checkmate, coffee-champion, alphabetical-word, driest-place, fastest-animal, chameleon-tongue, simplest-shape-name |
+| `human-body` | adult-bones, largest-organ, adult-teeth, smallest-bone, blood-volume, longest-bone, insulin-organ, skull-bones, largest-muscle, muscle-count, largest-blood-vessel |
+| `history-oddities` | jericho, eniac, leningrad-siege, mongol-empire, berlin-wall-built, eiffel-tower-opened, bicycle-german |
+| `food-and-drink` | most-consumed-drink, most-eaten-fruit, most-expensive-spice, tea-biggest-country, rice-biggest-country, cocoa-biggest-country, coffee-biggest-country |
+| `science-and-space` | largest-planet, smallest-planet, largest-moon, brightest-planet, mars-moons, closest-star |
+| `words-and-names` | alphabet-letters, alphabet-consonants, alphabet-vowels, french-alphabet-letters |
+| `sports-and-games` | soccer-players, basketball-players, volleyball-players, hockey-players, rugby-players |
+| `inventions` | telephone-when, telephone-who, light-bulb-when, aeroplane-when, aeroplane-who, radio-when, radio-who, car-when, car-who, printing-press-who |
+| `everyday-law` | us-states, us-voting-age, us-senators, us-house-seats, us-supreme-justices, us-presidents-as-many, us-supreme-court-cases-per-year, us-senators-per-state |
+
+## Authoring rules
+
+- One `.jsonc` per pack, kebab-case ids, unique across the folder.
+- Every shipped prompt carries `source` and at least two decoys; decoys must differ from the truth and aliases after `normalizeAnswer` (#410).
+- The truth must be surprising enough to sound fake, checkable against a reliable source, and free of disputed claims; questions must be original (rule 10).
+- Keep `question` ≤ 200 characters and `truth` ≤ 80 characters (the schema rejects longer ones).
+- New packs extend this folder; keep the format `{ "id": "<kebab-case>", "prompts": [...] }`.

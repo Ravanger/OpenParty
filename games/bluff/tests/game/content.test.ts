@@ -1,8 +1,9 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
+import { normalizeAnswer } from "../../src/answers.js";
 import {
   loadPrompts,
   MAX_DECOYS,
@@ -111,7 +112,7 @@ describe("loadContent", () => {
 
   it("loads the repo-shipped prompts", async () => {
     const prompts = await loadContent(REPO_CONTENT);
-    expect(prompts.all().length).toBe(20);
+    expect(prompts.all().length).toBe(111);
     expect(prompts.byId("most-time-zones")?.truth).toBe("France");
   });
 });
@@ -223,6 +224,44 @@ describe("loadContent family floor", () => {
     await expect(loadContent(dir)).rejects.toThrow(
       `Need at least ${MIN_PROMPTS} family-rated prompts in ${dir}, found ${MIN_PROMPTS - 1}`,
     );
+  });
+});
+
+describe("shipped prompt library", () => {
+  it("ships at least 100 family prompts in at least 8 packs", async () => {
+    const files = (await readdir(REPO_CONTENT)).filter((f) => f.endsWith(".jsonc"));
+    const repo = await loadContent(REPO_CONTENT);
+    expect(files.length).toBeGreaterThanOrEqual(8);
+    expect(repo.pool("family").length).toBeGreaterThanOrEqual(100);
+  });
+
+  it("keeps ids unique, and gives every prompt a source and at least two decoys", async () => {
+    const repo = await loadContent(REPO_CONTENT);
+    const all = repo.all();
+    expect(new Set(all.map((p) => p.id)).size).toBe(all.length);
+    for (const p of all) {
+      expect(p.source?.trim().length ?? 0, `${p.id} source`).toBeGreaterThan(0);
+      expect((p.decoys ?? []).length, `${p.id} decoys`).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("keeps question and truth within the schema limits and out of the question, and decoys distinct from the truth and aliases", async () => {
+    const repo = await loadContent(REPO_CONTENT);
+    for (const p of repo.all()) {
+      expect(p.question.length, `${p.id} question`).toBeLessThanOrEqual(200);
+      expect(p.truth.length, `${p.id} truth`).toBeLessThanOrEqual(80);
+      const truth = normalizeAnswer(p.truth);
+      const question = normalizeAnswer(p.question);
+      expect(truth.length, `${p.id} truth`).toBeGreaterThan(0);
+      expect(question.includes(truth), `${p.id} truth inside its own question`).toBe(false);
+      const aliases = (p.aliases ?? []).map(normalizeAnswer);
+      for (const decoy of p.decoys ?? []) {
+        const d = normalizeAnswer(decoy);
+        expect(d, `${p.id} empty decoy`).not.toBe("");
+        expect(d === truth, `${p.id} decoy equals the truth`).toBe(false);
+        expect(aliases.includes(d), `${p.id} decoy equals an alias`).toBe(false);
+      }
+    }
   });
 });
 

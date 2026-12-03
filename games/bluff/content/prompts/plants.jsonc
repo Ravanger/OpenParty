@@ -4,12 +4,62 @@
     {
       "id": "banana-plant",
       "question": "A banana plant is actually what kind of plant?",
-      "truth": "a giant herb"
+      "truth": "a giant herb",
+      "decoys": ["a tree", "a bamboo", "a cactus"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "largest-flower",
       "question": "What plant produces the largest single flower in the world?",
-      "truth": "rafflesia"
+      "truth": "rafflesia",
+      "decoys": ["the corpse flower", "the cactus", "the star-of-Bethlehem"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "tallest-tree",
+      "question": "What is the tallest tree in the world?",
+      "truth": "the coastal redwood",
+      "aliases": ["coast redwood", "coastal redwood"],
+      "decoys": ["the giant sequoia", "the Douglas fir", "the eucalyptus"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "largest-seed",
+      "question": "Which plant produces the world's largest seed?",
+      "truth": "the coco de mer",
+      "aliases": ["Lodoicea maldivica"],
+      "decoys": ["the coconut", "the date palm", "the oil palm"],
+      "source": "Royal Botanic Gardens, Kew"
+    },
+    {
+      "id": "corpse-flower",
+      "question": "Which flower smells like rotting flesh?",
+      "truth": "the corpse flower",
+      "decoys": ["the orchid", "the cactus", "the lotus"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "resurrection-plant",
+      "question": "Which plant can dry out completely and revive when watered?",
+      "truth": "the resurrection plant",
+      "aliases": ["resurrection fern"],
+      "decoys": ["the cactus", "the moss", "the pine"],
+      "source": "Smithsonian Magazine"
+    },
+    {
+      "id": "oldest-living-tree",
+      "question": "Which tree is the oldest living?",
+      "truth": "the bristlecone pine",
+      "decoys": ["the giant sequoia", "the redwood", "the oak"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "nightshade-potato",
+      "question": "Which family does the potato belong to?",
+      "truth": "the nightshade family",
+      "aliases": ["the nightshades", "Solanaceae"],
+      "decoys": ["the pea family", "the squash family", "the cabbage family"],
+      "source": "Encyclopaedia Britannica"
     }
   ]
 }

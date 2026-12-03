@@ -1,0 +1,40 @@
+{
+  "id": "sports-and-games",
+  "prompts": [
+    {
+      "id": "soccer-players",
+      "question": "How many players does a soccer side field?",
+      "truth": "11",
+      "decoys": ["10", "12", "9"],
+      "source": "FIFA"
+    },
+    {
+      "id": "basketball-players",
+      "question": "How many players does a basketball side field?",
+      "truth": "5",
+      "decoys": ["4", "6", "7"],
+      "source": "FIBA"
+    },
+    {
+      "id": "volleyball-players",
+      "question": "How many players does a volleyball side field?",
+      "truth": "6",
+      "decoys": ["5", "7", "8"],
+      "source": "FIVB"
+    },
+    {
+      "id": "hockey-players",
+      "question": "How many players does an ice hockey side field?",
+      "truth": "6",
+      "decoys": ["5", "7", "8"],
+      "source": "IIHF"
+    },
+    {
+      "id": "rugby-players",
+      "question": "How many players does a rugby union side field?",
+      "truth": "15",
+      "decoys": ["13", "14", "16"],
+      "source": "Rugby Union"
+    }
+  ]
+}

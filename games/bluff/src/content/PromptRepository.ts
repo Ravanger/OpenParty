@@ -6,8 +6,8 @@ export const MAX_DECOYS = 6;
 
 const PromptSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/, "id must be lowercase kebab-case"),
-  question: z.string().min(1),
-  truth: z.string().min(1),
+  question: z.string().min(1).max(200),
+  truth: z.string().min(1).max(80),
   /** "mature" prompts are only offered when the room's content rating allows them. */
   rating: z.enum(["family", "mature"]).default("family"),
   /** Accepted spellings of the truth; empty entries are refused by loadPrompts. */

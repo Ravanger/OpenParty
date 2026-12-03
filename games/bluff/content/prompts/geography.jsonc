@@ -4,27 +4,95 @@
     {
       "id": "most-time-zones",
       "question": "Which country spans the most time zones, counting overseas territories?",
-      "truth": "France"
+      "truth": "France",
+      "decoys": ["Russia", "the United States", "Indonesia"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "un-languages",
       "question": "How many official languages does the United Nations have?",
-      "truth": "six"
+      "truth": "six",
+      "aliases": ["6"],
+      "decoys": ["five", "seven", "eight"],
+      "source": "United Nations"
     },
     {
       "id": "most-lakes",
       "question": "Which country has more natural lakes than all other countries combined?",
-      "truth": "Canada"
+      "truth": "Canada",
+      "decoys": ["Russia", "the United States", "Sweden"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "one-syllable-state",
       "question": "Which US state is the only one with a single syllable?",
-      "truth": "Maine"
+      "truth": "Maine",
+      "decoys": ["Iowa", "Ohio", "Idaho"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "deepest-lake",
       "question": "Which country is home to the world's deepest lake?",
-      "truth": "Russia"
+      "truth": "Russia",
+      "decoys": ["Canada", "China", "the United States"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "largest-island",
+      "question": "What is the largest island on Earth?",
+      "truth": "Greenland",
+      "decoys": ["Borneo", "New Guinea", "Madagascar"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "most-people",
+      "question": "Which country has the most people?",
+      "truth": "India",
+      "decoys": ["China", "Indonesia", "Pakistan"],
+      "source": "UN World Population Prospects"
+    },
+    {
+      "id": "smallest-continent",
+      "question": "Which continent is the smallest?",
+      "truth": "Australia",
+      "decoys": ["Europe", "Antarctica", "South America"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "sahara-desert",
+      "question": "What is the largest desert in Africa?",
+      "truth": "the Sahara",
+      "decoys": ["the Kalahari", "the Namib", "the Sahel"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "everest-country",
+      "question": "Which country does Mount Everest sit in?",
+      "truth": "Nepal",
+      "decoys": ["China", "India", "Bhutan"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "mariana-trench",
+      "question": "What is the deepest part of the ocean?",
+      "truth": "the Mariana Trench",
+      "decoys": ["the Puerto Rico Trench", "the Java Trench", "the Peru-Chile Trench"],
+      "source": "National Geographic"
+    },
+    {
+      "id": "smallest-country",
+      "question": "What is the smallest country in the world?",
+      "truth": "Vatican City",
+      "aliases": ["the Vatican"],
+      "decoys": ["Monaco", "San Marino", "Liechtenstein"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "most-countries",
+      "question": "Which continent has the most countries?",
+      "truth": "Africa",
+      "decoys": ["Europe", "Asia", "South America"],
+      "source": "Encyclopaedia Britannica"
     }
   ]
 }

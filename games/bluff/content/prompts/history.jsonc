@@ -4,22 +4,89 @@
     {
       "id": "shortest-war",
       "question": "How long did the shortest war in history last?",
-      "truth": "about 38 minutes"
+      "truth": "about 38 minutes",
+      "decoys": ["a few minutes", "an hour", "a day"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "paper-money",
       "question": "In which country was paper money first used?",
-      "truth": "China"
+      "truth": "China",
+      "decoys": ["India", "Japan", "Egypt"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "first-best-picture",
       "question": "What was the first film to win the Academy Award for Best Picture?",
-      "truth": "Wings"
+      "truth": "Wings",
+      "decoys": ["The Crowd", "Grand Illusion", "Sunrise"],
+      "source": "Academy Awards"
     },
     {
       "id": "moon-walkers",
       "question": "How many people have walked on the Moon?",
-      "truth": "twelve"
+      "truth": "twelve",
+      "aliases": ["12"],
+      "decoys": ["ten", "fourteen", "twenty"],
+      "source": "NASA"
+    },
+    {
+      "id": "first-circumnavigation",
+      "question": "Which country completed the first circumnavigation of Earth?",
+      "truth": "Spain",
+      "decoys": ["Portugal", "England", "France"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "berlin-wall-fall-1989",
+      "question": "In what year did the Berlin Wall fall?",
+      "truth": "1989",
+      "aliases": ["nineteen eighty-nine"],
+      "decoys": ["1985", "1991", "1990"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "longest-us-president",
+      "question": "Which US president served the longest?",
+      "truth": "Franklin D. Roosevelt",
+      "aliases": ["Roosevelt", "FDR"],
+      "decoys": ["Abraham Lincoln", "Andrew Jackson", "Theodore Roosevelt"],
+      "source": "National Archives"
+    },
+    {
+      "id": "wheel-invented",
+      "question": "Which ancient civilisation is credited with the invention of the wheel?",
+      "truth": "Mesopotamia",
+      "decoys": ["Egypt", "the Indus Valley", "China"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "first-women-vote",
+      "question": "Which country was first to let women vote?",
+      "truth": "New Zealand",
+      "decoys": ["Australia", "England", "France"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "wwii-end",
+      "question": "In what year did World War II end?",
+      "truth": "1945",
+      "decoys": ["1944", "1946", "1947"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "abolish-slavery",
+      "question": "In what year did the United States abolish slavery?",
+      "truth": "1865",
+      "decoys": ["1863", "1864", "1866"],
+      "source": "National Archives"
+    },
+    {
+      "id": "earhart-first-solo-crossing",
+      "question": "Who was the first woman to fly solo across the Atlantic?",
+      "truth": "Amelia Earhart",
+      "decoys": ["Charles Lindbergh", "Jackie Cochran", "Mae Jemison"],
+      "source": "Encyclopaedia Britannica"
     }
   ]
 }
