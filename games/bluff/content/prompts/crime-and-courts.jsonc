@@ -1,0 +1,95 @@
+{
+  "id": "crime-and-courts",
+  "prompts": [
+    {
+      "id": "fbi-formed",
+      "question": "In what year was the Federal Bureau of Investigation formed?",
+      "truth": "1908",
+      "aliases": ["nineteen oh eight"],
+      "decoys": ["1910", "1900", "1924"],
+      "rating": "mature",
+      "source": "Federal Bureau of Investigation"
+    },
+    {
+      "id": "supreme-court-justices",
+      "question": "How many justices sit on the US Supreme Court?",
+      "truth": "nine",
+      "aliases": ["9"],
+      "decoys": ["seven", "eleven", "thirteen"],
+      "rating": "mature",
+      "source": "Supreme Court of the United States"
+    },
+    {
+      "id": "us-jury-size",
+      "question": "How many people does a typical US jury have?",
+      "truth": "12",
+      "aliases": ["twelve"],
+      "decoys": ["10", "14", "9"],
+      "rating": "mature",
+      "source": "U.S. Courts"
+    },
+    {
+      "id": "death-penalty-age",
+      "question": "In the United States, what is the minimum age at which a person can be executed?",
+      "truth": "18",
+      "aliases": ["eighteen"],
+      "decoys": ["16", "21", "25"],
+      "rating": "mature",
+      "source": "Supreme Court of the United States"
+    },
+    {
+      "id": "lindbergh-kidnap",
+      "question": "In what year was the Lindbergh baby kidnapped?",
+      "truth": "1932",
+      "aliases": ["nineteen thirty-two"],
+      "decoys": ["1912", "1942", "1922"],
+      "rating": "mature",
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "federal-judge-tenure",
+      "question": "In the United States, for how long is a federal judge appointed?",
+      "truth": "for life",
+      "aliases": ["life"],
+      "decoys": ["10 years", "18 years", "30 years"],
+      "rating": "mature",
+      "source": "U.S. Courts"
+    },
+    {
+      "id": "dea-name",
+      "question": "What is the name of the US agency that enforces drug laws?",
+      "truth": "the Drug Enforcement Administration",
+      "aliases": ["DEA"],
+      "decoys": ["the FBI", "the CIA", "the NSA"],
+      "rating": "mature",
+      "source": "U.S. Department of Justice"
+    },
+    {
+      "id": "speed-methamphetamine",
+      "question": "What is the chemical name of the drug called 'speed' in US street culture?",
+      "truth": "methamphetamine",
+      "aliases": ["meth"],
+      "decoys": ["amphetamine", "cocaine", "heroin"],
+      "rating": "mature",
+      "source": "National Institute on Drug Abuse"
+    },
+    {
+      "id": "juvenile-death-penalty-ban",
+      "question": "In what year did the US Supreme Court ban the death penalty for juveniles?",
+      "truth": "2005",
+      "aliases": ["two thousand five"],
+      "decoys": ["1995", "2015", "1996"],
+      "rating": "mature",
+      "source": "Supreme Court of the United States"
+    },
+    {
+      "id": "brown-1954",
+      "question": "In what year did the US Supreme Court rule that segregated schools are unconstitutional?",
+      "truth": "1954",
+      "aliases": ["nineteen fifty-four"],
+      "decoys": ["1896", "1974", "1964"],
+      "rating": "mature",
+      "source": "Supreme Court of the United States"
+    }
+  ]
+}

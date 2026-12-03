@@ -1,0 +1,103 @@
+{
+  "id": "bad-decisions-history",
+  "prompts": [
+    {
+      "id": "challenger-crew",
+      "question": "In 1986, how many people died when the Space Shuttle Challenger broke up shortly after liftoff?",
+      "truth": "seven",
+      "aliases": ["7"],
+      "decoys": ["five", "six", "eight"],
+      "rating": "mature",
+      "source": "NASA"
+    },
+    {
+      "id": "titanic-strike",
+      "question": "What did the Titanic hit in 1912 before it sank?",
+      "truth": "an iceberg",
+      "aliases": ["iceberg"],
+      "decoys": ["a coral reef", "another ship", "a rock"],
+      "rating": "mature",
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "hindenburg-fire",
+      "question": "In 1937, what happened to the Hindenburg airship?",
+      "truth": "it caught fire",
+      "aliases": ["fire"],
+      "decoys": ["it was destroyed by a storm", "it ran aground", "it sank"],
+      "rating": "mature",
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "chernobyl-reactor",
+      "question": "On April 26, 1986, what happened at the Chernobyl nuclear plant?",
+      "truth": "a reactor exploded",
+      "aliases": ["an explosion"],
+      "decoys": [
+        "a fire tore through the buffer zone",
+        "a storm swept the area",
+        "a flood swept the site"
+      ],
+      "rating": "mature",
+      "source": "International Atomic Energy Agency"
+    },
+    {
+      "id": "bhopal-gas-leak",
+      "question": "In 1984, what happened at the Union Carbide plant in Bhopal?",
+      "truth": "a methyl isocyanate leak",
+      "aliases": ["a gas leak"],
+      "decoys": [
+        "a fire tore through the plant",
+        "an explosion leveled the block",
+        "a flood swept the site"
+      ],
+      "rating": "mature",
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "columbia-breakup",
+      "question": "In 2003, what happened to the Space Shuttle Columbia?",
+      "truth": "it broke apart on re-entry",
+      "aliases": ["it broke apart"],
+      "decoys": ["it exploded in space", "it was lost at sea", "it was struck by a rock"],
+      "rating": "mature",
+      "source": "NASA"
+    },
+    {
+      "id": "exxon-valdez",
+      "question": "In 1989, what happened to the Exxon Valdez in Alaska?",
+      "truth": "it spilled oil",
+      "aliases": ["an oil spill"],
+      "decoys": ["it was sunk", "it capsized", "it burned"],
+      "rating": "mature",
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "deepwater-horizon",
+      "question": "In 2010, what happened to the Deepwater Horizon drilling rig?",
+      "truth": "it caught fire and sank",
+      "aliases": ["it sank"],
+      "decoys": ["it capsized", "it ran aground", "it was blown up"],
+      "rating": "mature",
+      "source": "U.S. Coast Guard"
+    },
+    {
+      "id": "lehman-bankruptcy",
+      "question": "In 2008, what happened to the Lehman Brothers investment bank?",
+      "truth": "it went bankrupt",
+      "aliases": ["it collapsed"],
+      "decoys": ["it was nationalized", "it was acquired", "it went public"],
+      "rating": "mature",
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "stock-market-crash",
+      "question": "In 1929, what happened to the US stock market?",
+      "truth": "it crashed",
+      "aliases": ["the crash"],
+      "decoys": ["it soared", "it flattened out", "it was stable"],
+      "rating": "mature",
+      "source": "Encyclopaedia Britannica"
+    }
+  ]
+}

@@ -1,7 +1,10 @@
-import { mkdtemp, readdir, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { stripJsonComments } from "@openparty/content";
+import { mulberry32, required } from "@openparty/core";
+import { drawPool } from "@openparty/core/kits";
 import { beforeEach, describe, expect, it } from "vitest";
 import { normalizeAnswer } from "../../src/answers.js";
 import {
@@ -112,7 +115,7 @@ describe("loadContent", () => {
 
   it("loads the repo-shipped prompts", async () => {
     const prompts = await loadContent(REPO_CONTENT);
-    expect(prompts.all().length).toBe(111);
+    expect(prompts.all().length).toBe(141);
     expect(prompts.byId("most-time-zones")?.truth).toBe("France");
   });
 });
@@ -261,6 +264,43 @@ describe("shipped prompt library", () => {
         expect(d === truth, `${p.id} decoy equals the truth`).toBe(false);
         expect(aliases.includes(d), `${p.id} decoy equals an alias`).toBe(false);
       }
+    }
+  });
+});
+
+describe("mature prompt library", () => {
+  it("ships at least 30 mature prompts in at least 3 packs, each pack all mature or all family", async () => {
+    const files = (await readdir(REPO_CONTENT)).filter((f) => f.endsWith(".jsonc")).sort();
+    let mature = 0;
+    const maturePacks: string[] = [];
+    const mixed: string[] = [];
+    for (const file of files) {
+      const raw = await readFile(join(REPO_CONTENT, file), "utf8");
+      const pack = JSON.parse(stripJsonComments(raw)) as {
+        id: string;
+        prompts: Array<{ id: string; rating?: string }>;
+      };
+      const m = pack.prompts.filter((p) => p.rating === "mature").length;
+      const f = pack.prompts.length - m;
+      if (m > 0 && f > 0) mixed.push(file);
+      if (m > 0) maturePacks.push(file);
+      mature += m;
+    }
+    expect(mature).toBeGreaterThanOrEqual(30);
+    expect(maturePacks.length).toBeGreaterThanOrEqual(3);
+    expect(mixed).toEqual([]);
+  });
+
+  it("never draws a mature prompt in 200 seeded draws", async () => {
+    const repo = await loadContent(REPO_CONTENT);
+    const pool = repo.pool("family");
+    const rng = mulberry32(2026);
+    const usedIds = new Set<string>();
+    for (let i = 0; i < 200; ++i) {
+      const { items } = drawPool(pool, usedIds, 1);
+      const prompt = required(items[Math.floor(rng() * items.length)], "drawn prompt");
+      usedIds.add(prompt.id);
+      expect(prompt.rating ?? "family").not.toBe("mature");
     }
   });
 });

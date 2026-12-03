@@ -29,11 +29,11 @@ One `.jsonc` file per pack, loaded in name order. Each pack is shaped:
 - The truth must not be contained in its own question (checked after `normalizeAnswer`).
 - Questions mix shapes (counts, years, names, "what is X called", "what was originally…") so the bot's shape classifier (#422) and players see more than one kind.
 
-**Family vs mature:** *family* prompts are safe for any audience. *Mature* prompts may cover adult themes (crime, sex, drugs, swearing) — still never hate or real private people. The `contentRating` option (`"any"` by default) decides what a game may offer; a `"family"`-rated room never draws a mature prompt. `loadContent` refuses to start with fewer than 6 family-rated prompts.
+**Family vs mature:** *family* prompts are safe for any audience. *Mature* prompts may cover adult themes — crime, drugs, sex-ed trivia, disasters and the adult-adjacent science of the body — but still never hate or harassment, and never claims about real private people. The `contentRating` option (`"any"` by default) decides what a game may offer; a `"family"`-rated room never draws a mature prompt. `loadContent` refuses to start with fewer than 6 family-rated prompts. Mature packs set `"rating": "mature"` explicitly and stay their own packs: a shipped pack is either all mature or all family (a mixed pack stays legal in the schema, but the shipped convention is not to mix).
 
 **Source:** `source` is optional free text naming where the fact came from (a book, a museum page, a standard) so a disputed truth can be checked. Prompts added by #423/#424 must carry it.
 
-**Quality bar:** the truth must be surprising enough to sound fake. If most players already know the answer, there is nothing left to bluff — replace it. No disputed claims; every truth is checkable in a reliable source.
+**Quality bar:** the truth must be surprising enough to sound fake. If most players already know the answer, there is nothing left to bluff — replace it. No disputed claims; every truth is checkable in a reliable source. The same applies to mature truths: the fact must be solid and the source checkable, never a disputed or exaggerated claim.
 
 ## Shipped packs
 
@@ -52,6 +52,9 @@ One `.jsonc` file per pack, loaded in name order. Each pack is shaped:
 | `sports-and-games` | soccer-players, basketball-players, volleyball-players, hockey-players, rugby-players |
 | `inventions` | telephone-when, telephone-who, light-bulb-when, aeroplane-when, aeroplane-who, radio-when, radio-who, car-when, car-who, printing-press-who |
 | `everyday-law` | us-states, us-voting-age, us-senators, us-house-seats, us-supreme-justices, us-presidents-as-many, us-supreme-court-cases-per-year, us-senators-per-state |
+| `bad-decisions-history` | challenger-crew, titanic-strike, hindenburg-fire, chernobyl-reactor, bhopal-gas-leak, columbia-breakup, exxon-valdez, deepwater-horizon, lehman-bankruptcy, stock-market-crash |
+| `grown-up-science` | menstrual-cycle-length, pregnancy-length, sperm-survival, body-water, cigarette-nicotine, standard-drink, coffee-caffeine, eggs-per-cycle, egg-chromosomes, thc-name |
+| `crime-and-courts` | fbi-formed, supreme-court-justices, us-jury-size, death-penalty-age, lindbergh-kidnap, federal-judge-tenure, dea-name, speed-methamphetamine, juvenile-death-penalty-ban, brown-1954 |
 
 ## Authoring rules
 
