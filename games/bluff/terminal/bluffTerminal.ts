@@ -3,18 +3,23 @@ import type { TerminalStrategy, TerminalTurn } from "@openparty/terminal";
 import { ACTION } from "../src/actionNames.js";
 import { PHASE } from "../src/phaseNames.js";
 import type { BluffState } from "../src/state.js";
+import { Narrator } from "./Narrator.js";
 
 type Turn = TerminalTurn<BluffState>;
 
 class BluffTerminal implements TerminalStrategy<BluffState> {
+  private readonly narrator = new Narrator();
+
+  narrate(state: BluffState): string[] {
+    return this.narrator.update(state);
+  }
+
   play(turn: Turn): Promise<void> {
     switch (turn.state.phase) {
       case PHASE.Writing:
         return this.writeFake(turn);
       case PHASE.Voting:
         return this.castVote(turn);
-      case PHASE.Reveal:
-        return this.reveal(turn);
       case PHASE.Results:
         return this.results(turn);
       default:
@@ -89,18 +94,6 @@ class BluffTerminal implements TerminalStrategy<BluffState> {
       turn.print("Waiting for the others...");
       waiting = true;
       await turn.changed();
-    }
-  }
-
-  private async reveal(turn: Turn): Promise<void> {
-    while (!turn.state.truthRevealedId && !turn.signal.aborted) await turn.changed();
-    if (turn.signal.aborted) return;
-    const truth = [...turn.state.choices].find((c) => c.id === turn.state.truthRevealedId);
-    turn.print(`The truth was: ${truth?.text ?? "?"}`);
-    for (const entry of [...turn.state.results]) {
-      turn.print(
-        `  ${entry.name}: ${entry.roundPoints} point${entry.roundPoints === 1 ? "" : "s"}`,
-      );
     }
   }
 
