@@ -186,7 +186,7 @@ main.tv .room-chip {
 
 /* Static banners for reduced motion: no slide, the text simply stays on the room. */
 @media (prefers-reduced-motion: reduce) {
-  main .phase-banner {
+  main .phase-banner[aria-hidden="true"] {
     display: grid;
     opacity: 1;
   }
