@@ -13,7 +13,7 @@ export interface BluffBotOptions {
   rng?: () => number;
 }
 
-/** The median of `lengths`, the low middle value for even counts. */
+/** The median of `lengths`; for even counts, the upper of the two middle values. */
 function medianOf(lengths: readonly number[]): number {
   const sorted = [...lengths].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)] as number;
