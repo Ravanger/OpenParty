@@ -216,9 +216,9 @@ howToPlay.ts    the four-step sheet and the content-rating line shown in the lob
 ## Tests
 
 ```sh
-cd games/bluff && bun run test      # or: bun run test:all from the repo root
+cd games/bluff && bun run test      # or: bun run test:all from the same folder
 ```
 
-`bun run test` runs the **bluff** jsdom project (`tests/` excluding `tests/game/`, `tests/bots/` and `tests/terminal/`): viewmodels against a real `BluffState` through `StubRoom`, screens with Testing Library, and `tests/ui.integration.test.ts` (a round driven with three real managers against a real server). `bun run test:all` runs both projects — the **bluff-game** node project (`tests/game/` rules via `Table extends TestTable` and the `integration.*` files over `bootTestServer`, `tests/bots/` and `tests/terminal/` strategies) plus the **bluff** jsdom project — which is what `bun run verify` runs.
+`bun run test` runs the **bluff** jsdom project (`tests/` excluding `tests/game/`, `tests/bots/` and `tests/terminal/`): viewmodels against a real `BluffState` through `StubRoom`, screens with Testing Library, and `tests/ui.integration.test.ts` (the whole App driven through each phase by a `StubRoom`). `bun run test:all` runs both projects — the **bluff-game** node project (`tests/game/` rules via `Table extends TestTable` and the `integration.*` files over `bootTestServer`, `tests/bots/` and `tests/terminal/` strategies) plus the **bluff** jsdom project — which is what `bun run verify` runs.
 
 The shipped library is pinned by `tests/game/content.test.ts` (count, packs, ids, sources, decoys, limits, no truth in its own question, family/mature packs stay all-mature-or-all-family, and 200 seeded `contentRating: "family"` draws never offer a mature prompt). The property test in `tests/game/scoring.property.test.ts` (fast-check, seeded) keeps the scoring invariants believable across arbitrary legal inputs. `tests/TvCss.test.ts`, `tests/contrast.test.ts` and `tests/reducedMotion.test.ts` are the accessibility audits. `tests/game/integrationSupport.ts` holds the shared helpers.
