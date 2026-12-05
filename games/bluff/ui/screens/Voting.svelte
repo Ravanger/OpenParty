@@ -44,7 +44,7 @@ const meterPct = $derived(
     >
       <div class="meter-fill" style:width={`${meterPct}%`}></div>
     </div>
-    <p class="meter-label" role="status">{`${vm.votesCast}/${vm.votesExpected} ${plural(vm.votesExpected, "vote")} in`}</p>
+    <p class="meter-label">{`${vm.votesCast}/${vm.votesExpected} ${plural(vm.votesExpected, "vote")} in`}</p>
   {:else}
     <ChoiceBoard choices={vm.choices} canVote={!vm.voted} onvote={(id) => void vm.vote(id)} />
     {#if vm.voted}

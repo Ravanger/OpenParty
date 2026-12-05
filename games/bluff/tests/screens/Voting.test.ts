@@ -42,6 +42,21 @@ describe("Voting screen — announcement and chip", () => {
     expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
   });
 
+  it("leaves the TV running tally out of the live regions", () => {
+    const c = connectedClient({}, "Voting");
+    addChoiceWithAuthor(c, "o1", "Canberra", "The game");
+    addChoice(c, "o2", "Sydney");
+    c.state.votesCast = 2;
+    c.state.votesExpected = 4;
+    c.state.players.delete(c.manager.playerId);
+    const { container } = render(Voting, { manager: c.manager });
+
+    const tally = screen.getByText("2/4 votes in");
+    expect(tally).not.toHaveAttribute("role", "status");
+    expect(tally).not.toHaveAttribute("aria-live");
+    expect(container.querySelectorAll('[role="status"]')).toHaveLength(0);
+  });
+
   it("gives the own option a screen-reader description instead of a bare chip", () => {
     const c = connectedClient({}, "Voting");
     addChoice(c, "o1", "Canberra");
