@@ -115,7 +115,7 @@ Setting `finalRoundMultiplier` to 1 and `perfectBluffBonus` to 0 restores the fl
 
 ## State contract
 
-`BluffState extends BaseGameState` (`phase`, `phaseEndsAt`, `phaseDurationMs`, `pausedAt`, `serverNow`, `spectatorCount`, `options` (JSON string of the schema), `notice`, `minPlayers`, `maxPlayers`, `canStart`, `players`). Game-specific fields:
+`BluffState extends BaseGameState` (`phase`, `roomCode`, `phaseEndsAt`, `phaseDurationMs`, `pausedAt`, `serverNow`, `spectatorCount`, `options` (JSON string of the schema), `notice`, `minPlayers`, `maxPlayers`, `canStart`, `players`). Game-specific fields:
 
 | Field | Type | Notes |
 | --- | --- | --- |
