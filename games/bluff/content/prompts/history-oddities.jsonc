@@ -18,14 +18,14 @@
     },
     {
       "id": "leningrad-siege",
-      "question": "Which siege lasted the longest?",
+      "question": "Which siege lasted 872 days?",
       "truth": "the Siege of Leningrad",
       "decoys": ["the Siege of Paris", "the Siege of Vienna", "the Siege of Malta"],
       "source": "Encyclopaedia Britannica"
     },
     {
       "id": "mongol-empire",
-      "question": "Which empire covered the largest area?",
+      "question": "Which empire was the largest contiguous land empire?",
       "truth": "the Mongol Empire",
       "decoys": ["the Roman Empire", "the Persian Empire", "the Ottoman Empire"],
       "source": "Encyclopaedia Britannica"

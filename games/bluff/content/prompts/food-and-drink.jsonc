@@ -25,8 +25,8 @@
     {
       "id": "tea-biggest-country",
       "question": "Which country is the largest tea consumer?",
-      "truth": "India",
-      "decoys": ["China", "Turkey", "the United Kingdom"],
+      "truth": "China",
+      "decoys": ["India", "Turkey", "the United Kingdom"],
       "source": "Food and Agriculture Organization"
     },
     {
