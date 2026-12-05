@@ -19,6 +19,7 @@ export const RevealEntry = schema(
     roundPoints: t.number().default(0),
     fooledCount: t.number().default(0),
     guessedTruth: t.boolean().default(false),
+    perfectBluff: t.boolean().default(false),
   },
   "RevealEntry",
 );
@@ -41,6 +42,31 @@ export const PlayerPrivate = schema(
 );
 export type PlayerPrivate = SchemaType<typeof PlayerPrivate>;
 
+/** One post-game ceremony row: an award, its winners (ties shared) and a detail line. */
+export const Award = schema(
+  {
+    id: t.string().default(""),
+    title: t.string().default(""),
+    winnerNames: t.array("string"),
+    detail: t.string().default(""),
+  },
+  "Award",
+);
+export type Award = SchemaType<typeof Award>;
+
+/** The fake of the game: the fake that earned the most votes in a single round. */
+export const BestFake = schema(
+  {
+    text: t.string().default(""),
+    authorId: t.string().default(""),
+    authorName: t.string().default(""),
+    promptText: t.string().default(""),
+    votes: t.number().default(0),
+  },
+  "BestFake",
+);
+export type BestFake = SchemaType<typeof BestFake>;
+
 export const BluffState = BaseGameState.extend(
   {
     promptText: t.string().default(""),
@@ -53,7 +79,12 @@ export const BluffState = BaseGameState.extend(
     progress: t.map("boolean"),
     results: t.array(RevealEntry),
     scoreboard: t.array(ScoreEntry),
+    awards: t.array(Award),
+    /** The Fake of the game: zero or one record (only one can be written per game). */
+    bestFake: t.array(BestFake),
     rejectedTexts: t.number().default(0),
+    /** True when the round in progress is the sudden-death round (one past totalRounds). */
+    suddenDeath: t.boolean().default(false),
     mine: t.map(PlayerPrivate).view(),
   },
   "BluffState",
@@ -72,5 +103,8 @@ export const BLUFF_PUBLIC_FIELDS = [
   "progress",
   "results",
   "scoreboard",
+  "awards",
+  "bestFake",
   "rejectedTexts",
+  "suddenDeath",
 ] as const;

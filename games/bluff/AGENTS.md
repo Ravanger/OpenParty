@@ -16,9 +16,9 @@ The bluffing party game: rules, UI screens, content and entry points, built only
 
 ## Public entry points
 
-- No `exports`. Entries: `server.ts`, `launch.ts`, `bots/cli.ts`, `terminal/play.ts`, `terminal/demo.ts`.
+- No `exports`. `gamePackage.ts` declares the game; the entry files stub over it: `server.ts`, `launch.ts`, `bots/cli.ts`, `terminal/play.ts`, `terminal/demo.ts`.
 - Content: `content/prompts/*.jsonc` packs, listed in `content/provenance.json`.
 
 ## Tests
 
-`tests/game/` (rules, `Table extends TestTable`), `tests/bots/`, `tests/terminal/` (the terminal strategy plus a full PlaySession game against an in-process server), and UI tests under `tests/` (viewmodels and screens through the game-client test client).
+`tests/game/` (rules, `Table extends TestTable`; `integration.round.test.ts` / `integration.reconnect.test.ts` over `bootTestServer` via `integrationSupport.ts`; `scoring.property.test.ts`, fast-check seeded), `tests/bots/` and `tests/terminal/` (strategies, a full PlaySession game against an in-process server); all of those run under the node `bluff-game` project. The `bluff` jsdom project runs the rest of `tests/`: viewmodels and screens through `StubRoom`/Testing Library, `tests/ui.integration.test.ts`, and the accessibility audits (`contrast.test.ts`, `reducedMotion.test.ts`, `TvCss.test.ts`, `App.test.ts`). `bun run test` runs the jsdom project only; `bun run test:all` runs both.

@@ -1,0 +1,64 @@
+{
+  "id": "everyday-law",
+  "prompts": [
+    {
+      "id": "us-states",
+      "question": "How many states does the United States have?",
+      "truth": "50",
+      "decoys": ["48", "51", "52"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "us-voting-age",
+      "question": "At what age can a person in the United States vote?",
+      "truth": "18",
+      "decoys": ["16", "21", "25"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "us-senators",
+      "question": "How many senators does the United States Senate have?",
+      "truth": "100",
+      "decoys": ["50", "200", "435"],
+      "source": "Library of Congress"
+    },
+    {
+      "id": "us-house-seats",
+      "question": "How many seats does the United States House of Representatives have?",
+      "truth": "435",
+      "decoys": ["100", "200", "450"],
+      "source": "Library of Congress"
+    },
+    {
+      "id": "us-supreme-justices",
+      "question": "How many justices does the United States Supreme Court have?",
+      "truth": "nine",
+      "aliases": ["9"],
+      "decoys": ["seven", "eleven", "six"],
+      "source": "Library of Congress"
+    },
+    {
+      "id": "us-presidents-as-many",
+      "question": "How many years does a US president serve in one term?",
+      "truth": "four",
+      "aliases": ["4"],
+      "decoys": ["two", "six", "eight"],
+      "source": "National Archives"
+    },
+    {
+      "id": "us-supreme-court-cases-per-year",
+      "question": "How many cases does the United States Supreme Court typically hear per year?",
+      "truth": "about 70",
+      "decoys": ["about 10", "about 200", "about 500"],
+      "source": "Supreme Court of the United States"
+    },
+    {
+      "id": "us-senators-per-state",
+      "question": "How many senators does each US state send to the Senate?",
+      "truth": "two",
+      "aliases": ["2"],
+      "decoys": ["one", "three", "four"],
+      "source": "Library of Congress"
+    }
+  ]
+}

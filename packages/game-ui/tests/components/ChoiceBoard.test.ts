@@ -85,7 +85,11 @@ describe("ChoiceBoard", () => {
     });
     expect(screen.getByRole("button", { name: /Alpha/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Beta" })).toBeEnabled();
-    expect(screen.getByText("yours")).toBeInTheDocument();
+    const chip = screen.getByText("yours");
+    expect(chip).toHaveAttribute("aria-hidden", "true");
+    // the chip stays invisible to screen readers; an explicit sr-only descriptor rides the button
+    const own = screen.getByRole("button", { name: /Alpha/ });
+    expect(own.querySelector(".sr-only")?.textContent).toBe("This is your own");
   });
 
   it("reads the stamp, switch hint and yours chip from the strings table", () => {

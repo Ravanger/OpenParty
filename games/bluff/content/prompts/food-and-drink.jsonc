@@ -1,0 +1,54 @@
+{
+  "id": "food-and-drink",
+  "prompts": [
+    {
+      "id": "most-consumed-drink",
+      "question": "Which is the most widely consumed drink on Earth?",
+      "truth": "water",
+      "decoys": ["tea", "coffee", "beer"],
+      "source": "World Health Organization"
+    },
+    {
+      "id": "most-eaten-fruit",
+      "question": "Which is the most widely eaten fruit?",
+      "truth": "the banana",
+      "decoys": ["the apple", "the orange", "the mango"],
+      "source": "Food and Agriculture Organization"
+    },
+    {
+      "id": "most-expensive-spice",
+      "question": "Which spice is the most expensive?",
+      "truth": "saffron",
+      "decoys": ["cardamom", "vanilla", "pepper"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "tea-biggest-country",
+      "question": "Which country is the largest tea consumer?",
+      "truth": "China",
+      "decoys": ["India", "Turkey", "the United Kingdom"],
+      "source": "Food and Agriculture Organization"
+    },
+    {
+      "id": "rice-biggest-country",
+      "question": "Which country produces the most rice?",
+      "truth": "China",
+      "decoys": ["India", "Indonesia", "Bangladesh"],
+      "source": "Food and Agriculture Organization"
+    },
+    {
+      "id": "cocoa-biggest-country",
+      "question": "Which country produces the most cocoa?",
+      "truth": "Ivory Coast",
+      "decoys": ["Ghana", "Brazil", "Indonesia"],
+      "source": "Food and Agriculture Organization"
+    },
+    {
+      "id": "coffee-biggest-country",
+      "question": "Which country produces the most coffee?",
+      "truth": "Brazil",
+      "decoys": ["Colombia", "Vietnam", "Indonesia"],
+      "source": "Food and Agriculture Organization"
+    }
+  ]
+}

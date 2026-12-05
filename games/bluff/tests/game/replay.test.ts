@@ -19,7 +19,7 @@ describe("replay", () => {
       const index = t.state.choices.findIndex((o) => o.id === own) === 0 ? 1 : 0;
       t.voteFor(playerId, index);
     }
-    t.tick(20_000); // past the default 15 s reveal: the final round ends in Results
+    t.tick(20_000); // past the default 20 s reveal: the final round ends in Results
     expect(t.phase).toBe("Results");
 
     const log = getActionLog(t.priv);

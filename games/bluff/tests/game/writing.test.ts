@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
+import type { Prompt } from "../../src/content/PromptRepository.js";
 import { Table } from "./support.js";
+
+const ALIAS_PROMPT: Prompt = {
+  id: "p1",
+  question: "What is the capital of Australia?",
+  truth: "Canberra",
+  aliases: ["the capital city of Australia"],
+};
+
+const NUMBER_WORD_PROMPT: Prompt = {
+  id: "p1",
+  question: "How many players were in the original team?",
+  truth: "twelve",
+};
 
 describe("Writing", () => {
   it("starts round one with a drawn prompt and the option's total rounds", () => {
@@ -38,7 +52,7 @@ describe("Writing", () => {
     t.submitFake("p1", "Sydney");
     const error = t.act("p2", "SUBMIT_FAKE", { text: "sydney" });
     expect(error?.code).toBe("NOT_ALLOWED");
-    expect(error?.message).toBe("An answer like that is already on the table");
+    expect(error?.message).toBe("Too close to something already on the board, try another");
     expect(t.priv.fakes.has("p2")).toBe(false);
   });
 
@@ -46,8 +60,47 @@ describe("Writing", () => {
     const t = Table.started();
     const error = t.act("p1", "SUBMIT_FAKE", { text: "canberra" });
     expect(error?.code).toBe("NOT_ALLOWED");
-    expect(error?.message).toBe("An answer like that is already on the table");
+    expect(error?.message).toBe("Too close to something already on the board, try another");
     expect(t.priv.fakes.has("p1")).toBe(false);
+  });
+
+  it("rejects a fake that is a near-duplicate of the truth", () => {
+    const t = Table.started();
+    for (const near of ["The Canberra!", "  CANBERRA  ", "canberra.", "CANberra?"]) {
+      const error = t.act("p1", "SUBMIT_FAKE", { text: near });
+      expect(error?.message).toBe("Too close to something already on the board, try another");
+      expect(t.priv.fakes.has("p1")).toBe(false);
+    }
+  });
+
+  it("rejects a fake that matches a number-word truth", () => {
+    const t = Table.started({ prompts: [NUMBER_WORD_PROMPT] });
+    const error = t.act("p1", "SUBMIT_FAKE", { text: "12" });
+    expect(error?.message).toBe("Too close to something already on the board, try another");
+  });
+
+  it("rejects a fake equal to an alias", () => {
+    const t = Table.started({ prompts: [ALIAS_PROMPT] });
+    const error = t.act("p1", "SUBMIT_FAKE", { text: "The Capital City Of Australia" });
+    expect(error?.message).toBe("Too close to something already on the board, try another");
+    expect(t.priv.fakes.has("p1")).toBe(false);
+  });
+
+  it("rejects a fake equal to another player's fake after normalization", () => {
+    const t = Table.started();
+    t.submitFake("p1", "The Sydney!");
+    const error = t.act("p2", "SUBMIT_FAKE", { text: "sydney" });
+    expect(error?.code).toBe("NOT_ALLOWED");
+    expect(error?.message).toBe("Too close to something already on the board, try another");
+    expect(t.priv.fakes.has("p2")).toBe(false);
+  });
+
+  it("rejects a fake equal to another player's fake after number-word normalization", () => {
+    const t = Table.started();
+    t.submitFake("p1", "twelve");
+    const error = t.act("p2", "SUBMIT_FAKE", { text: "12" });
+    expect(error?.message).toBe("Too close to something already on the board, try another");
+    expect(t.priv.fakes.has("p2")).toBe(false);
   });
 
   it("rejects an empty fake answer", () => {

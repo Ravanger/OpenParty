@@ -4,27 +4,95 @@
     {
       "id": "tree-climber",
       "question": "Which fish can climb mangrove trees using its fins?",
-      "truth": "the mudskipper"
+      "truth": "the mudskipper",
+      "aliases": ["mudskipper"],
+      "decoys": ["the catfish", "the pufferfish", "the piranha"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "bee-eyes",
       "question": "How many eyes does a bee have?",
-      "truth": "five"
+      "truth": "five",
+      "aliases": ["5"],
+      "decoys": ["one", "two", "three"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "shark-bones",
       "question": "What is a shark's skeleton made of instead of bone?",
-      "truth": "cartilage"
+      "truth": "cartilage",
+      "decoys": ["wood", "glass", "stone"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "blue-blood",
       "question": "What ancient creature has had blue blood for over 400 million years?",
-      "truth": "the horseshoe crab"
+      "truth": "the horseshoe crab",
+      "decoys": ["the starfish", "the snail", "the oyster"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "space-survivor",
       "question": "What tiny creature can survive the vacuum of space?",
-      "truth": "the tardigrade"
+      "truth": "the tardigrade",
+      "decoys": ["the spider", "the mosquito", "the beetle"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "crab-legs",
+      "question": "How many legs does a crab have?",
+      "truth": "ten",
+      "aliases": ["10"],
+      "decoys": ["eight", "twelve", "six"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "octopus-hearts",
+      "question": "How many hearts does an octopus have?",
+      "truth": "three",
+      "aliases": ["3"],
+      "decoys": ["one", "two", "five"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "crocodile-heart",
+      "question": "How many chambers does a crocodile's heart have?",
+      "truth": "four",
+      "aliases": ["4"],
+      "decoys": ["two", "three", "five"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "only-flying-mammal",
+      "question": "Which mammal is the only one that can truly fly?",
+      "truth": "the bat",
+      "aliases": ["bat"],
+      "decoys": ["the penguin", "the flying squirrel", "the owl"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "largest-land-animal",
+      "question": "Which land animal is the largest by weight?",
+      "truth": "the African bush elephant",
+      "aliases": ["the African elephant"],
+      "decoys": ["the blue whale", "the giraffe", "the African buffalo"],
+      "source": "National Geographic"
+    },
+    {
+      "id": "pit-viper-infrared",
+      "question": "Which snakes can detect infrared heat?",
+      "truth": "pit vipers",
+      "aliases": ["the pit viper"],
+      "decoys": ["the cobra", "the mamba", "the python"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "praying-mantis-legs",
+      "question": "How many legs does a praying mantis have?",
+      "truth": "six",
+      "aliases": ["6"],
+      "decoys": ["eight", "four", "ten"],
+      "source": "Encyclopaedia Britannica"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WritingViewModel } from "../../ui/viewmodels/WritingViewModel.js";
+import { WRITING_TIPS, WritingViewModel } from "../../ui/viewmodels/WritingViewModel.js";
 import { addSeat, connectedClient } from "../helpers/client.js";
 
 describe("WritingViewModel", () => {
@@ -14,6 +14,7 @@ describe("WritingViewModel", () => {
     expect(vm.clock.secondsLeft).toBe(0);
     expect(vm.clock.totalSeconds).toBe(0);
     expect(vm.clock.announcement).toBe("");
+    expect(vm.tip).toBe(WRITING_TIPS[0]);
   });
 
   it("reads the prompt, the round and who has written", () => {
@@ -97,5 +98,39 @@ describe("WritingViewModel", () => {
     c.room.reply = { ok: false, error: { code: "WRONG_PHASE", message: "Too late" } };
     expect(await vm.submit("late")).toBe(false);
     expect(vm.rejectionReason).toBe("");
+  });
+});
+
+describe("WritingViewModel — tip and sudden death", () => {
+  it("rotates the tip by round from the fixed four-tip list", () => {
+    const c = connectedClient({}, "Writing");
+    c.state.roundNumber = 1;
+    expect(new WritingViewModel(c.manager).tip).toBe(WRITING_TIPS[0]);
+    c.state.roundNumber = 2;
+    expect(new WritingViewModel(c.manager).tip).toBe(WRITING_TIPS[1]);
+    c.state.roundNumber = 3;
+    expect(new WritingViewModel(c.manager).tip).toBe(WRITING_TIPS[2]);
+    c.state.roundNumber = 4;
+    expect(new WritingViewModel(c.manager).tip).toBe(WRITING_TIPS[3]);
+    c.state.roundNumber = 5;
+    expect(new WritingViewModel(c.manager).tip).toBe(WRITING_TIPS[0]);
+  });
+
+  it("falls back to the first tip when no round is set yet", () => {
+    const c = connectedClient({}, "Writing");
+    expect(new WritingViewModel(c.manager).tip).toBe(WRITING_TIPS[0]);
+  });
+
+  it("reflects the sudden-death flag from state", () => {
+    const c = connectedClient({}, "Writing");
+    expect(new WritingViewModel(c.manager).suddenDeath).toBe(false);
+    c.state.suddenDeath = true;
+    expect(new WritingViewModel(c.manager).suddenDeath).toBe(true);
+  });
+
+  it("treats a missing state as not sudden death", () => {
+    const { manager } = connectedClient({}, "Writing");
+    manager.dispose();
+    expect(new WritingViewModel(manager).suddenDeath).toBe(false);
   });
 });

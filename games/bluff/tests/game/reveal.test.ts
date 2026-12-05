@@ -74,7 +74,7 @@ describe("Reveal", () => {
   it("starts the next round with a fresh prompt after the reveal timer", () => {
     const t = Table.started();
     playRound(t);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Writing");
     expect(t.state.roundNumber).toBe(2);
     expect(t.state.promptText).toBe("Which ocean is the largest on Earth?");
@@ -95,7 +95,7 @@ describe("Reveal", () => {
         const index = t.state.choices.findIndex((o) => t.priv.optionAuthor.get(o.id) !== voter);
         t.act(voter, "CAST_VOTE", { optionId: t.state.choices[index]?.id ?? "" });
       }
-      t.tick(15_000);
+      t.tick(20_000);
     }
     // Round 5: the pool of four wrapped around to the first prompt again.
     expect(t.state.roundNumber).toBe(5);
@@ -124,15 +124,40 @@ describe("Reveal", () => {
     const t = Table.started({ options: { rounds: 1 } });
     playRound(t);
     t.joinLate("p5");
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
     expect(t.state.scoreboard.map((s) => s.playerId)).toEqual(["p1", "p2", "p3", "p4"]);
+  });
+
+  it("doubles the awards in the final round", () => {
+    const t = Table.started({ options: { rounds: 1 } });
+    playRound(t);
+    // p1: guess + fool = 3 base; the final round doubles it. p2, p3: 1 base each.
+    expect(t.priv.scores).toEqual({ p1: 6, p2: 2, p3: 2 });
+  });
+
+  it("gives a perfect bluff the bonus and flags the reveal entry", () => {
+    const t = Table.started({ options: { rounds: 1 } });
+    t.submitFake("p1", "Sydney");
+    t.submitFake("p2", "Perth");
+    t.submitFake("p3", "Brisbane");
+    t.submitFake("p4", "Adelaide");
+    // Every eligible voter (p2, p3, p4) picks p1's fake; p1 guesses the truth.
+    t.voteFor("p1", indexOf(t, "Canberra"));
+    t.voteFor("p2", indexOf(t, "Sydney"));
+    t.voteFor("p3", indexOf(t, "Sydney"));
+    t.voteFor("p4", indexOf(t, "Sydney"));
+    // p1: guess 2 + fool 3 = 5 base, bonus 2 = 7; the final round doubles it to 14.
+    expect(t.priv.scores).toEqual({ p1: 14 });
+    const p1 = t.state.results.find((r) => r.playerId === "p1");
+    expect(p1?.roundPoints).toBe(14);
+    expect(p1?.perfectBluff).toBe(true);
   });
 
   it("ends on Results after the final round", () => {
     const t = Table.started({ options: { rounds: 1 } });
     playRound(t);
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Results");
   });
 
@@ -148,7 +173,7 @@ describe("Reveal", () => {
     t.leave("p3");
     expect(t.phase).toBe("Lobby");
     expect(t.state.notice).toBe("Fewer than 3 players were left, so the game ended.");
-    t.tick(15_000);
+    t.tick(20_000);
     expect(t.phase).toBe("Lobby");
   });
 });

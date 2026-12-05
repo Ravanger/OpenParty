@@ -7,6 +7,20 @@ import type { BluffState } from "./state.js";
 export type BluffContext = GameContext<BluffState, BluffPrivate, BluffOptions>;
 export type BluffPhase = PhaseDefinition<BluffState, BluffPrivate, BluffOptions>;
 
+/** One round of the award history, written by the reveal: the fakes the round offered and who voted for what. */
+export interface AwardHistoryEntry {
+  /** The round the entry was written in (1-based). */
+  roundNumber: number;
+  /** The round's prompt text, for the Fake of the game record. */
+  promptText: string;
+  /** One entry per fake option; a house decoy carries an empty authorId. */
+  fakes: { authorId: string; text: string; votes: number }[];
+  /** Players who picked the truth this round. */
+  truthVoters: string[];
+  /** Players who picked any fake this round. */
+  fakeVoters: string[];
+}
+
 /** The one slot every author fills in the Writing phase; the kit's Responses shape is playerId -> slot -> text. */
 export const FAKE_SLOT = "fake";
 
@@ -22,6 +36,12 @@ export class BluffPrivate {
   truthOptionId = "";
   /** Voter's playerId -> chosen option id. */
   votes = new Map<string, string>();
+  /** Options that are house decoys (authored by the prompt, shown as "House fake"). */
+  decoyOptionIds = new Set<string>();
+  /** Per-round awards accumulator, written by the reveal and read by the ceremony. */
+  awardHistory: AwardHistoryEntry[] = [];
+  /** The players tied at the top when a sudden-death round began (empty in every other round). */
+  contenders = new Set<string>();
 
   constructor(readonly prompts: PromptRepository) {}
 
@@ -31,6 +51,8 @@ export class BluffPrivate {
     this.optionAuthor.clear();
     this.truthOptionId = "";
     this.votes.clear();
+    this.decoyOptionIds.clear();
+    this.contenders.clear();
   }
 
   clearGame(): void {
@@ -38,5 +60,6 @@ export class BluffPrivate {
     this.scores = {};
     this.roster.clear();
     this.usedPromptIds.clear();
+    this.awardHistory = [];
   }
 }

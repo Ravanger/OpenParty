@@ -1,0 +1,83 @@
+{
+  "id": "human-body",
+  "prompts": [
+    {
+      "id": "adult-bones",
+      "question": "How many bones does an adult human have?",
+      "truth": "206",
+      "decoys": ["186", "220", "250"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "largest-organ",
+      "question": "What is the largest organ in the human body?",
+      "truth": "the skin",
+      "decoys": ["the brain", "the liver", "the heart"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "adult-teeth",
+      "question": "How many teeth does an adult human have?",
+      "truth": "32",
+      "decoys": ["24", "28", "36"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "smallest-bone",
+      "question": "What is the smallest bone in the human body?",
+      "truth": "the stapes",
+      "decoys": ["the femur", "the rib", "the skull"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "blood-volume",
+      "question": "How much blood does an average adult have?",
+      "truth": "about 5 litres",
+      "decoys": ["about 2 litres", "about 10 litres", "about 3 litres"],
+      "source": "National Institutes of Health"
+    },
+    {
+      "id": "longest-bone",
+      "question": "Which is the longest bone in the human body?",
+      "truth": "the femur",
+      "decoys": ["the tibia", "the humerus", "the skull"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "insulin-organ",
+      "question": "Which organ produces insulin?",
+      "truth": "the pancreas",
+      "decoys": ["the liver", "the kidney", "the spleen"],
+      "source": "National Institutes of Health"
+    },
+    {
+      "id": "skull-bones",
+      "question": "How many bones make up the human skull?",
+      "truth": "22",
+      "decoys": ["12", "18", "28"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "largest-muscle",
+      "question": "Which is the largest muscle in the human body?",
+      "truth": "the gluteus maximus",
+      "aliases": ["gluteus maximus"],
+      "decoys": ["the biceps", "the quadriceps", "the pectoral muscle"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "muscle-count",
+      "question": "How many muscles does the human body have?",
+      "truth": "over 600",
+      "decoys": ["400", "500", "700"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "largest-blood-vessel",
+      "question": "What is the largest blood vessel in the body?",
+      "truth": "the aorta",
+      "decoys": ["the vena cava", "the pulmonary artery", "the jugular vein"],
+      "source": "Encyclopaedia Britannica"
+    }
+  ]
+}

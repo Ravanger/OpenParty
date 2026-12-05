@@ -1,0 +1,75 @@
+{
+  "id": "inventions",
+  "prompts": [
+    {
+      "id": "telephone-when",
+      "question": "When was the telephone invented?",
+      "truth": "1876",
+      "decoys": ["1875", "1877", "1880"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "telephone-who",
+      "question": "Who invented the telephone?",
+      "truth": "Alexander Graham Bell",
+      "decoys": ["Thomas Edison", "Nikola Tesla", "Guglielmo Marconi"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "light-bulb-when",
+      "question": "When was the light bulb invented?",
+      "truth": "1879",
+      "decoys": ["1878", "1880", "1881"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "aeroplane-when",
+      "question": "When was the aeroplane invented?",
+      "truth": "1903",
+      "decoys": ["1902", "1904", "1905"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "aeroplane-who",
+      "question": "Who invented the aeroplane?",
+      "truth": "the Wright brothers",
+      "decoys": ["Alexander Graham Bell", "Otto Lilienthal", "Gustave Whitehead"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "radio-when",
+      "question": "When was the radio invented?",
+      "truth": "1895",
+      "decoys": ["1894", "1896", "1897"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "radio-who",
+      "question": "Who invented the radio?",
+      "truth": "Guglielmo Marconi",
+      "decoys": ["Nikola Tesla", "Alexander Graham Bell", "Thomas Edison"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "car-when",
+      "question": "When was the car invented?",
+      "truth": "1886",
+      "decoys": ["1885", "1887", "1888"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "car-who",
+      "question": "Who invented the car?",
+      "truth": "Karl Benz",
+      "decoys": ["Henry Ford", "Nikolaus Otto", "Ferdinand Porsche"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "printing-press-who",
+      "question": "Who invented the printing press?",
+      "truth": "Johannes Gutenberg",
+      "decoys": ["Blaise Pascal", "Galileo Galilei", "Leonardo da Vinci"],
+      "source": "Encyclopaedia Britannica"
+    }
+  ]
+}

@@ -4,5 +4,16 @@
   "prompts/geography.jsonc": "original",
   "prompts/history.jsonc": "original",
   "prompts/plants.jsonc": "original",
-  "prompts/surprises.jsonc": "original"
+  "prompts/surprises.jsonc": "original",
+  "prompts/human-body.jsonc": "original",
+  "prompts/history-oddities.jsonc": "original",
+  "prompts/food-and-drink.jsonc": "original",
+  "prompts/science-and-space.jsonc": "original",
+  "prompts/words-and-names.jsonc": "original",
+  "prompts/sports-and-games.jsonc": "original",
+  "prompts/inventions.jsonc": "original",
+  "prompts/everyday-law.jsonc": "original",
+  "prompts/bad-decisions-history.jsonc": "original",
+  "prompts/grown-up-science.jsonc": "original",
+  "prompts/crime-and-courts.jsonc": "original"
 }

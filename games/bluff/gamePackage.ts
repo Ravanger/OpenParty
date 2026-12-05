@@ -23,7 +23,7 @@ export const gamePackage = defineGamePackage({
   terminal: bluffTerminal,
   demo: {
     roomOptions: { rounds: 1 },
-    bot: { thinkMs: [400, 900], reactMs: [300, 700] },
+    bot: { thinkMs: [400, 900], reactMs: [300, 700], skill: 0.2 },
     commentator: bluffCommentator,
   },
 });

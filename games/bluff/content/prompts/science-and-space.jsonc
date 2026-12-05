@@ -1,0 +1,47 @@
+{
+  "id": "science-and-space",
+  "prompts": [
+    {
+      "id": "largest-planet",
+      "question": "Which planet is the largest?",
+      "truth": "Jupiter",
+      "decoys": ["Saturn", "Earth", "Neptune"],
+      "source": "NASA"
+    },
+    {
+      "id": "smallest-planet",
+      "question": "Which planet is the smallest?",
+      "truth": "Mercury",
+      "decoys": ["Mars", "Venus", "Neptune"],
+      "source": "NASA"
+    },
+    {
+      "id": "largest-moon",
+      "question": "What is the largest moon in the solar system?",
+      "truth": "Ganymede",
+      "decoys": ["Titan", "Callisto", "Io"],
+      "source": "NASA"
+    },
+    {
+      "id": "brightest-planet",
+      "question": "Which is the brightest planet in the sky?",
+      "truth": "Venus",
+      "decoys": ["Jupiter", "Mercury", "Mars"],
+      "source": "NASA"
+    },
+    {
+      "id": "mars-moons",
+      "question": "How many moons does Mars have?",
+      "truth": "2",
+      "decoys": ["1", "3", "4"],
+      "source": "NASA"
+    },
+    {
+      "id": "closest-star",
+      "question": "What is the closest star to Earth?",
+      "truth": "the Sun",
+      "decoys": ["Sirius", "Alpha Centauri", "the Moon"],
+      "source": "NASA"
+    }
+  ]
+}

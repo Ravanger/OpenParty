@@ -1,0 +1,33 @@
+{
+  "id": "words-and-names",
+  "prompts": [
+    {
+      "id": "alphabet-letters",
+      "question": "How many letters does the English alphabet have?",
+      "truth": "26",
+      "decoys": ["24", "25", "27"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "alphabet-consonants",
+      "question": "How many consonants does the English alphabet have?",
+      "truth": "21",
+      "decoys": ["20", "22", "26"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "alphabet-vowels",
+      "question": "How many vowels does the English alphabet have?",
+      "truth": "5",
+      "decoys": ["4", "6", "7"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "french-alphabet-letters",
+      "question": "How many letters does the French alphabet have?",
+      "truth": "26",
+      "decoys": ["24", "25", "27"],
+      "source": "Encyclopaedia Britannica"
+    }
+  ]
+}

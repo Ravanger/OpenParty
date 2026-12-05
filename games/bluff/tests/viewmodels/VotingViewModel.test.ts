@@ -35,12 +35,24 @@ describe("VotingViewModel", () => {
     expect(vm.prompt).toBe("What is the capital of Australia?");
     expect(vm.roundLabel).toBe("Round 1 of 3");
     expect(vm.choices).toEqual([
-      { id: "o1", text: "Canberra", own: false, picked: false },
-      { id: "o2", text: "Sydney", own: true, picked: false },
+      { id: "o1", text: "Canberra", label: "A", own: false, picked: false },
+      { id: "o2", text: "Sydney", label: "B", own: true, picked: false },
     ]);
     expect(vm.votesCast).toBe(1);
     expect(vm.votesExpected).toBe(4);
     expect(vm.voted).toBe(false);
+  });
+
+  it("labels choices A, B, C in shuffled order so people can call out an option", () => {
+    const c = connectedClient({}, "Voting");
+    c.state.choices.push(
+      Object.assign(new BluffOption(), { id: "o1", text: "Canberra" }),
+      Object.assign(new BluffOption(), { id: "o2", text: "Sydney" }),
+      Object.assign(new BluffOption(), { id: "o3", text: "Perth" }),
+    );
+    const vm = new VotingViewModel(c.manager);
+
+    expect(vm.choices.map((choice) => choice.label)).toEqual(["A", "B", "C"]);
   });
 
   it("shows the voted state from the synced private state after a reload", () => {

@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_OPTIONS, FOOL_POINTS, GUESS_POINTS } from "../../src/options.js";
+import { contentRatingLine, howToPlaySteps } from "../../ui/howToPlay.js";
 import Lobby from "../../ui/screens/Lobby.svelte";
 import { addSeat, connectedClient } from "../helpers/client.js";
 
@@ -128,5 +130,145 @@ describe("Lobby settings", () => {
     expect(screen.getByText("Rounds")).toBeInTheDocument();
     expect(screen.getByText("moderate")).toBeInTheDocument();
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+  });
+});
+
+describe("How to play", () => {
+  beforeEach(() => {
+    // the auto-open is the shared sheet's job (tested in game-ui); pre-mark the seen flag
+    // so nothing auto-opens and the button path is what these tests drive.
+    localStorage.setItem("bluff.howToPlaySeen", "1");
+  });
+
+  it("shows the How to play button and opens the sheet with the four steps", async () => {
+    const c = lobby("player");
+    render(Lobby, { manager: c.manager });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole("button", { name: "How to play" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Write a lie" })).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "Vote on the truth" })).toBeInTheDocument();
+    // the worked example: one truth, two fakes
+    expect(screen.getByText("Asia")).toBeInTheDocument();
+    expect(screen.getByText("Africa")).toBeInTheDocument();
+    expect(screen.getByText("Europe")).toBeInTheDocument();
+    expect(screen.getByText("The truth")).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "The reveal" })).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "Scoring" })).toBeInTheDocument();
+  });
+
+  it("shows the scoring numbers from the room's options in the sheet", async () => {
+    const c = lobby("player");
+    c.state.options = JSON.stringify({ rounds: 3, finalRoundMultiplier: 3, perfectBluffBonus: 4 });
+    render(Lobby, { manager: c.manager });
+    await fireEvent.click(screen.getByRole("button", { name: "How to play" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText(/x3/)).toBeInTheDocument();
+    expect(screen.getByText(/\+4/)).toBeInTheDocument();
+  });
+
+  it("runs the carousel under the roster on the TV, with no button", () => {
+    const c = connectedClient({ role: "host" });
+    c.state.players.delete(c.manager.playerId);
+    render(Lobby, { manager: c.manager });
+    const carousel = screen.getByRole("region", { name: "How to play" });
+    expect(within(carousel).getByRole("heading", { name: "Write a lie" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "How to play" })).not.toBeInTheDocument();
+  });
+
+  it("shows the content rating line only when the option is present", () => {
+    const c = lobby("player");
+    render(Lobby, { manager: c.manager });
+    expect(screen.queryByText(/content rating:/i)).not.toBeInTheDocument();
+
+    const family = lobby("player");
+    family.state.options = JSON.stringify({ rounds: 3, contentRating: "family" });
+    render(Lobby, { manager: family.manager });
+    expect(screen.getByText(/content rating: family/i)).toBeInTheDocument();
+  });
+});
+
+/** Step at `index`, throwing if the layout drifts from four steps. */
+function stepAt<T extends { title: string; body: string }>(steps: readonly T[], i: number): T {
+  const step = steps[i];
+  if (step === undefined) throw new Error(`missing step ${i}`);
+  return step;
+}
+
+describe("howToPlaySteps", () => {
+  it("builds the four steps with the constants and default options when state is missing", () => {
+    const steps = howToPlaySteps(undefined);
+    expect(steps.map((s) => s.title)).toEqual([
+      "Write a lie",
+      "Vote on the truth",
+      "The reveal",
+      "Scoring",
+    ]);
+    expect(stepAt(steps, 1).example).toBeDefined();
+    expect(stepAt(steps, 2).body).toContain(`+${GUESS_POINTS}`);
+    expect(stepAt(steps, 2).body).toContain(`+${FOOL_POINTS}`);
+    expect(stepAt(steps, 3).body).toContain(`x${DEFAULT_OPTIONS.finalRoundMultiplier}`);
+    expect(stepAt(steps, 3).body).toContain(`+${DEFAULT_OPTIONS.perfectBluffBonus}`);
+  });
+
+  it("falls back to defaults on a missing or broken options payload", () => {
+    const c = connectedClient({}, "Lobby");
+    c.state.options = "not-json{";
+    expect(stepAt(howToPlaySteps(c.state), 3).body).toContain(
+      `x${DEFAULT_OPTIONS.finalRoundMultiplier}`,
+    );
+
+    c.state.options = JSON.stringify({ rounds: 3, finalRoundMultiplier: 99 });
+    expect(stepAt(howToPlaySteps(c.state), 3).body).toContain(
+      `x${DEFAULT_OPTIONS.finalRoundMultiplier}`,
+    );
+  });
+
+  it("reads the scoring options from the room and skips the xN suffix at x1", () => {
+    const c = connectedClient({}, "Lobby");
+    c.state.options = JSON.stringify({ rounds: 3, finalRoundMultiplier: 3, perfectBluffBonus: 4 });
+    const body = stepAt(howToPlaySteps(c.state), 3).body;
+    expect(body).toContain("x3");
+    expect(body).toContain("+4");
+
+    c.state.options = JSON.stringify({ rounds: 3, finalRoundMultiplier: 1 });
+    const single = stepAt(howToPlaySteps(c.state), 3).body;
+    expect(single).not.toContain("x1");
+  });
+});
+
+describe("contentRatingLine", () => {
+  it("is empty when the state is missing or the options are broken", () => {
+    expect(contentRatingLine(undefined)).toBe("");
+    const c = connectedClient({}, "Lobby");
+    c.state.options = "not-json{";
+    expect(contentRatingLine(c.state)).toBe("");
+    c.state.options = JSON.stringify("hello");
+    expect(contentRatingLine(c.state)).toBe("");
+  });
+
+  it("is empty when the option is absent or invalid", () => {
+    const c = connectedClient({}, "Lobby");
+    c.state.options = JSON.stringify({ rounds: 3 });
+    expect(contentRatingLine(c.state)).toBe("");
+    c.state.options = JSON.stringify({ rounds: 3, contentRating: "bogus" });
+    expect(contentRatingLine(c.state)).toBe("");
+  });
+
+  it("names the rating when the option is present", () => {
+    const c = connectedClient({}, "Lobby");
+    c.state.options = JSON.stringify({ rounds: 3, contentRating: "family" });
+    expect(contentRatingLine(c.state)).toMatch(/content rating: family/i);
+    c.state.options = JSON.stringify({ rounds: 3, contentRating: "any" });
+    expect(contentRatingLine(c.state)).toMatch(/content rating: any/i);
   });
 });

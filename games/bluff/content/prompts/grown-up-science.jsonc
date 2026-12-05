@@ -1,0 +1,95 @@
+{
+  "id": "grown-up-science",
+  "prompts": [
+    {
+      "id": "menstrual-cycle-length",
+      "question": "How long is a typical menstrual cycle?",
+      "truth": "about 28 days",
+      "aliases": ["28 days"],
+      "decoys": ["about 14 days", "about 35 days", "about 21 days"],
+      "rating": "mature",
+      "source": "Mayo Clinic"
+    },
+    {
+      "id": "pregnancy-length",
+      "question": "How many days does a typical pregnancy last?",
+      "truth": "about 280 days",
+      "aliases": ["about 40 weeks"],
+      "decoys": ["about 200 days", "about 320 days", "about 120 days"],
+      "rating": "mature",
+      "source": "Mayo Clinic"
+    },
+    {
+      "id": "sperm-survival",
+      "question": "How long can a man's sperm survive inside a woman's body?",
+      "truth": "up to five days",
+      "aliases": ["five days"],
+      "decoys": ["up to a day", "up to three days", "up to ten days"],
+      "rating": "mature",
+      "source": "Mayo Clinic"
+    },
+    {
+      "id": "body-water",
+      "question": "What percentage of an adult's body weight is water?",
+      "truth": "about 60 percent",
+      "aliases": ["60 percent"],
+      "decoys": ["about 30 percent", "about 80 percent", "about 45 percent"],
+      "rating": "mature",
+      "source": "Mayo Clinic"
+    },
+    {
+      "id": "cigarette-nicotine",
+      "question": "How much nicotine does a single cigarette contain?",
+      "truth": "about 10 milligrams",
+      "aliases": ["10 milligrams"],
+      "decoys": ["about 1 milligram", "about 5 milligrams", "about 25 milligrams"],
+      "rating": "mature",
+      "source": "Centers for Disease Control and Prevention"
+    },
+    {
+      "id": "standard-drink",
+      "question": "How much pure alcohol does a standard drink contain?",
+      "truth": "about 14 grams",
+      "aliases": ["14 grams"],
+      "decoys": ["about 5 grams", "about 28 grams", "about 7 grams"],
+      "rating": "mature",
+      "source": "National Institute on Alcohol Abuse and Alcoholism"
+    },
+    {
+      "id": "coffee-caffeine",
+      "question": "How much caffeine is in an average 8-ounce cup of coffee?",
+      "truth": "about 95 milligrams",
+      "aliases": ["95 milligrams"],
+      "decoys": ["about 10 milligrams", "about 200 milligrams", "about 50 milligrams"],
+      "rating": "mature",
+      "source": "National Institutes of Health"
+    },
+    {
+      "id": "eggs-per-cycle",
+      "question": "How many eggs does a typical woman release in a menstrual cycle?",
+      "truth": "one",
+      "aliases": ["1"],
+      "decoys": ["two", "three", "four"],
+      "rating": "mature",
+      "source": "Mayo Clinic"
+    },
+    {
+      "id": "egg-chromosomes",
+      "question": "How many chromosomes does a human egg carry?",
+      "truth": "23",
+      "aliases": ["twenty-three"],
+      "decoys": ["22", "24", "46"],
+      "rating": "mature",
+      "source": "Mayo Clinic"
+    },
+    {
+      "id": "thc-name",
+      "question": "What is the chemical name of the active ingredient in cannabis?",
+      "truth": "tetrahydrocannabinol",
+      "aliases": ["THC"],
+      "decoys": ["CBD", "morphine", "caffeine"],
+      "rating": "mature",
+      "source": "National Institute on Drug Abuse"
+    }
+  ]
+}

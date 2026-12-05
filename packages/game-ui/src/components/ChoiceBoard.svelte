@@ -46,7 +46,8 @@ const hasPicked = $derived(choices.some((choice) => choice.picked));
       {/if}
       <span class="words">{choice.text}</span>
       {#if choice.own}
-        <span class="chip">{strings.yours}</span>
+        <span class="chip" aria-hidden="true">{strings.yours}</span>
+        <span class="sr-only">{strings.thisIsYours}</span>
       {/if}
     </button>
   {/each}

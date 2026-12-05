@@ -1,0 +1,55 @@
+{
+  "id": "history-oddities",
+  "prompts": [
+    {
+      "id": "jericho",
+      "question": "Which city is one of the oldest continuously inhabited?",
+      "truth": "Jericho",
+      "decoys": ["Jerusalem", "Damascus", "Aleppo"],
+      "source": "UNESCO"
+    },
+    {
+      "id": "eniac",
+      "question": "Which machine was the first general-purpose electronic computer?",
+      "truth": "the ENIAC",
+      "aliases": ["ENIAC"],
+      "decoys": ["the Z3", "Colossus", "the Harvard Mark I"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "leningrad-siege",
+      "question": "Which siege lasted 872 days?",
+      "truth": "the Siege of Leningrad",
+      "decoys": ["the Siege of Paris", "the Siege of Vienna", "the Siege of Malta"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "mongol-empire",
+      "question": "Which empire was the largest contiguous land empire?",
+      "truth": "the Mongol Empire",
+      "decoys": ["the Roman Empire", "the Persian Empire", "the Ottoman Empire"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "berlin-wall-built",
+      "question": "In what year was the Berlin Wall built?",
+      "truth": "1961",
+      "decoys": ["1960", "1962", "1963"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "eiffel-tower-opened",
+      "question": "In what year did the Eiffel Tower open?",
+      "truth": "1889",
+      "decoys": ["1888", "1890", "1891"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "bicycle-german",
+      "question": "Which country invented the bicycle?",
+      "truth": "Germany",
+      "decoys": ["France", "England", "Belgium"],
+      "source": "Encyclopaedia Britannica"
+    }
+  ]
+}

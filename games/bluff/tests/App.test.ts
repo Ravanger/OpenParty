@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ScoreEntry } from "../src/state.js";
 import App from "../ui/App.svelte";
 import JoinNextRound from "../ui/screens/JoinNextRound.svelte";
 import { addSeat, connectedClient } from "./helpers/client.js";
@@ -166,6 +167,89 @@ describe("App", () => {
     c.state.phase = "Writing";
     c.patch();
     flushSync();
-    expect(screen.getByText("WRITE IT!", { selector: ".phase-banner span" })).toBeInTheDocument();
+    expect(screen.getByText("LIE!", { selector: ".phase-banner span" })).toBeInTheDocument();
+  });
+});
+
+describe("accessibility", () => {
+  it("announces the phase banner in a persistent polite live region", () => {
+    const c = connectedClient({}, "Lobby");
+    const { container } = render(App, { manager: c.manager });
+
+    const region = container.querySelector('[role="log"][aria-live="polite"]');
+    expect(region).toBeInTheDocument();
+    expect(region).toHaveTextContent("");
+
+    c.state.phase = "Writing";
+    c.state.promptText = "What is the capital of Australia?";
+    c.patch();
+    flushSync();
+    expect(region).toHaveTextContent("LIE!");
+
+    c.state.phase = "Voting";
+    c.patch();
+    flushSync();
+    expect(region).toHaveTextContent("SPOT THE LIE");
+  });
+
+  it("does not move focus on the initial mount", () => {
+    const c = connectedClient({}, "Writing");
+    c.state.promptText = "What is the capital of Australia?";
+    render(App, { manager: c.manager });
+    expect(
+      screen.getByRole("heading", { name: "What is the capital of Australia?" }),
+    ).toBeInTheDocument();
+    expect(document.activeElement).not.toBe(
+      screen.getByRole("heading", { name: "What is the capital of Australia?" }),
+    );
+  });
+
+  it("moves focus to the new screen's heading when the phase changes", () => {
+    const c = connectedClient({ role: "host" });
+    addSeat(c.state, "ann-12345");
+    render(App, { manager: c.manager });
+
+    c.state.phase = "Writing";
+    c.state.promptText = "What is the capital of Australia?";
+    c.patch();
+    flushSync();
+    expect(
+      screen.getByRole("heading", { name: "What is the capital of Australia?" }),
+    ).toHaveFocus();
+
+    c.state.phase = "Voting";
+    c.patch();
+    flushSync();
+    expect(
+      screen.getByRole("heading", { name: "What is the capital of Australia?" }),
+    ).toHaveFocus();
+
+    c.state.phase = "Reveal";
+    c.state.roundNumber = 1;
+    c.state.totalRounds = 3;
+    c.patch();
+    flushSync();
+    expect(screen.getByRole("heading", { name: "Round 1 of 3" })).toHaveFocus();
+
+    c.state.phase = "Results";
+    c.state.scoreboard.push(
+      Object.assign(new ScoreEntry(), { playerId: "ann-12345", name: "Ann", score: 5 }),
+    );
+    c.patch();
+    flushSync();
+    expect(screen.getByRole("heading", { name: "Ann wins with 5 points!" })).toHaveFocus();
+  });
+
+  it("keeps the focus of a form field that mounted for the screen", () => {
+    const c = connectedClient({ isActive: true, isReady: false, name: "" }, "Voting");
+    render(App, { manager: c.manager });
+
+    c.me.isActive = false;
+    c.patch();
+    flushSync();
+
+    const nameInput = screen.getByLabelText("Your name");
+    expect(nameInput).toHaveFocus();
+    expect(screen.getByRole("heading", { name: /pick a name/i })).not.toHaveFocus();
   });
 });

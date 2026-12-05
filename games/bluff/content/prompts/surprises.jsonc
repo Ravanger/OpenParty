@@ -4,22 +4,60 @@
     {
       "id": "baby-bones",
       "question": "Roughly how many bones does a newborn baby have?",
-      "truth": "about 300"
+      "truth": "about 300",
+      "aliases": ["300"],
+      "decoys": ["250", "350", "400"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "fastest-checkmate",
       "question": "What is the fastest possible checkmate in chess?",
-      "truth": "two moves (Fool's mate)"
+      "truth": "two moves (Fool's mate)",
+      "aliases": ["Fool's mate", "two moves"],
+      "decoys": ["three moves", "four moves", "one move"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "coffee-champion",
       "question": "Which country drinks the most coffee per person?",
-      "truth": "Finland"
+      "truth": "Finland",
+      "decoys": ["Norway", "Iceland", "Sweden"],
+      "source": "Encyclopaedia Britannica"
     },
     {
       "id": "alphabetical-word",
       "question": "Which common English word has its letters in alphabetical order?",
-      "truth": "forty"
+      "truth": "forty",
+      "decoys": ["oneself", "ambulance", "selfie"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "driest-place",
+      "question": "Which is the driest place on Earth?",
+      "truth": "the Atacama Desert",
+      "decoys": ["the Sahara", "the Namib", "the Kalahari"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "fastest-animal",
+      "question": "What is the fastest animal on land?",
+      "truth": "the cheetah",
+      "decoys": ["the greyhound", "the antelope", "the leopard"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "chameleon-tongue",
+      "question": "Which animal has the longest tongue relative to its body size?",
+      "truth": "the chameleon",
+      "decoys": ["the giraffe", "the snake", "the lizard"],
+      "source": "Encyclopaedia Britannica"
+    },
+    {
+      "id": "simplest-shape-name",
+      "question": "What is the simplest polygon?",
+      "truth": "the triangle",
+      "decoys": ["the square", "the circle", "the hexagon"],
+      "source": "Encyclopaedia Britannica"
     }
   ]
 }

@@ -3,7 +3,7 @@ import { TerminalPlayer } from "@openparty/terminal";
 import { ScriptedIo } from "@openparty/terminal/testing";
 import { describe, expect, it } from "vitest";
 import { PHASE } from "../../src/phaseNames.js";
-import { BluffState, RevealEntry } from "../../src/state.js";
+import { Award, BestFake, BluffState, RevealEntry } from "../../src/state.js";
 import { bluffTerminal } from "../../terminal/bluffTerminal.js";
 import { choice, ME, mine, seat, tick } from "./support.js";
 
@@ -291,6 +291,76 @@ describe("bluffTerminal", () => {
       expect(sent()).toEqual([]);
       await io.type("q");
       expect(finished.value).toBe(true);
+    });
+  });
+
+  describe("new rules", () => {
+    it("prints the x2 final-round header and no marker elsewhere", async () => {
+      const { state, io, enter } = setup();
+      state.options = JSON.stringify({ finalRoundMultiplier: 2 });
+      state.roundNumber = 3;
+      state.totalRounds = 3;
+      state.promptText = "Q?";
+      await enter(PHASE.Writing);
+      expect(io.printed).toContain("=== Round 3 of 3 x2 ===");
+    });
+
+    it("prints no round header when the round is not set", async () => {
+      const { state, io, enter } = setup();
+      state.promptText = "Q?";
+      await enter(PHASE.Writing);
+      expect(io.printed).not.toContain("=== Round");
+    });
+
+    it("prints the sudden-death line only when sudden death is on", async () => {
+      const { state, io, enter } = setup();
+      state.promptText = "Q?";
+      state.roundNumber = 4;
+      state.totalRounds = 3;
+      state.suddenDeath = true;
+      await enter(PHASE.Writing);
+      expect(io.printed).toContain("=== Round 4 of 3 ===");
+      expect(io.printed).toContain("=== SUDDEN DEATH ===");
+    });
+
+    it("prints the perfect-bluff tag on reveal", async () => {
+      const { state, io, enter } = setup();
+      voting(state);
+      state.truthRevealedId = "b";
+      state.results.push(
+        Object.assign(new RevealEntry(), {
+          playerId: "p1",
+          name: "Ann",
+          roundPoints: 2,
+          fooledCount: 1,
+          guessedTruth: true,
+          perfectBluff: true,
+        }),
+      );
+      await enter(PHASE.Reveal);
+      expect(io.printed).toContain("  Ann: 2 points — perfect bluff");
+    });
+
+    it("prints the awards and the best fake in results", async () => {
+      const { state, io, enter } = setup();
+      const award = new Award();
+      award.id = "master-bluffer";
+      award.title = "Master Bluffer";
+      award.detail = "3 votes received";
+      award.winnerNames.push("Ann");
+      state.awards.push(award);
+      const best = new BestFake();
+      best.text = "Canberra";
+      best.authorId = "p1";
+      best.authorName = "Ann";
+      best.promptText = "What is the capital of Australia?";
+      best.votes = 3;
+      state.bestFake.push(best);
+      await enter(PHASE.Results);
+      expect(io.printed).toContain("  Master Bluffer: Ann (3 votes received)");
+      expect(io.printed.some((line) => line.includes('Fake of the game: "Canberra" by Ann'))).toBe(
+        true,
+      );
     });
   });
 
