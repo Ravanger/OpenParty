@@ -33,6 +33,23 @@ describe("normalizeAnswer", () => {
     expect(normalizeAnswer("São Paulo")).toBe("sao paulo");
   });
 
+  it("keeps letters and digits from any script", () => {
+    expect(normalizeAnswer("Москва!")).toBe("москва");
+    expect(normalizeAnswer("東京")).toBe("東京");
+    expect(normalizeAnswer("Øresund")).toBe("øresund");
+    expect(normalizeAnswer("किताब")).toBe("किताब");
+  });
+
+  it("compares an answer with no letter or digit by its own text", () => {
+    expect(normalizeAnswer("  🦘   🦘 ")).toBe("🦘 🦘");
+    expect(normalizeAnswer("🐨")).not.toBe(normalizeAnswer("🦘"));
+    expect(normalizeAnswer("?!")).toBe("?!");
+  });
+
+  it("still folds an answer made only of digits", () => {
+    expect(normalizeAnswer("42!")).toBe("42");
+  });
+
   it("maps number words one to twenty onto digits", () => {
     expect(normalizeAnswer("twelve")).toBe("12");
     expect(normalizeAnswer("Twelve")).toBe("12");

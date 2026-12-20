@@ -103,6 +103,27 @@ describe("Writing", () => {
     expect(t.priv.fakes.has("p2")).toBe(false);
   });
 
+  it("accepts different fakes written without Latin letters", () => {
+    const t = Table.started({ players: 5 });
+    for (const [id, text] of [
+      ["p1", "Москва"],
+      ["p2", "東京"],
+      ["p3", "🦘🦘"],
+      ["p4", "🐨"],
+    ] as const) {
+      expect(t.act(id, "SUBMIT_FAKE", { text })).toBeUndefined();
+    }
+    expect(t.priv.fakes.size).toBe(4);
+  });
+
+  it("rejects a fake equal to another player's non-Latin fake", () => {
+    const t = Table.started();
+    t.submitFake("p1", "МОСКВА");
+    const error = t.act("p2", "SUBMIT_FAKE", { text: "москва!" });
+    expect(error?.message).toBe("Too close to something already on the board, try another");
+    expect(t.priv.fakes.has("p2")).toBe(false);
+  });
+
   it("rejects an empty fake answer", () => {
     const t = Table.started();
     const error = t.act("p1", "SUBMIT_FAKE", { text: "   " });

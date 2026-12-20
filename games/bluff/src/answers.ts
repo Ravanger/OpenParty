@@ -27,16 +27,20 @@ const ARTICLES = ["the ", "an ", "a "];
 /**
  * The comparable form of a free-text answer: diacritics stripped, lowercased, punctuation and
  * repeated whitespace removed, one leading article dropped, and number words one to twenty
- * folded onto digits. Pure; the rules use it to tell a near-duplicate of the truth or of another
- * fake apart from an honestly different answer.
+ * folded onto digits. Letters and digits of every script are kept; an answer with none (only
+ * emoji or punctuation) is compared by its own text with whitespace collapsed. Pure; the rules
+ * use it to tell a near-duplicate of the truth or of another fake apart from an honestly
+ * different answer.
  */
 export function normalizeAnswer(text: string): string {
   const decomposed = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const folded = decomposed
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s-]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+  // With no letter or digit the fold leaves nothing, so every such answer would match every other.
+  if (!/[\p{L}\p{N}]/u.test(folded)) return text.replace(/\s+/g, " ").trim();
   let stripped = folded;
   for (const article of ARTICLES) {
     if (stripped.startsWith(article)) {
