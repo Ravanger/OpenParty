@@ -178,20 +178,23 @@ describe("prompt schema extras", () => {
     );
   });
 
-  it("refuses a decoy equal to the truth, case-insensitively", async () => {
-    await writePacks([
-      "a.jsonc",
-      packText("alpha", [family("a1", { truth: "France", decoys: ["france"] })]),
-    ]);
+  it.each([
+    ["France", "france"],
+    ["ten", "10"],
+  ])("refuses a decoy matching the normalized truth %s", async (truth, decoy) => {
+    await writePacks(["a.jsonc", packText("alpha", [family("a1", { truth, decoys: [decoy] })])]);
     await expect(loadPrompts(dir)).rejects.toThrow(
       'a.jsonc: prompt "a1" has a decoy equal to the truth',
     );
   });
 
-  it("refuses a decoy equal to an alias", async () => {
+  it.each([
+    ["a dozen", "12", "12"],
+    ["Munich", "München", "Munchen!"],
+  ])("refuses a decoy matching a normalized alias of %s", async (truth, alias, decoy) => {
     await writePacks([
       "a.jsonc",
-      packText("alpha", [family("a1", { truth: "twelve", aliases: ["12"], decoys: ["12"] })]),
+      packText("alpha", [family("a1", { truth, aliases: [alias], decoys: [decoy] })]),
     ]);
     await expect(loadPrompts(dir)).rejects.toThrow(
       'a.jsonc: prompt "a1" has a decoy equal to an alias',

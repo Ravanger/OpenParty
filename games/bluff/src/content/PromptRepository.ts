@@ -1,5 +1,6 @@
 import { loadJsoncDirWithFiles } from "@openparty/content";
 import { z } from "zod";
+import { normalizeAnswer } from "../answers.js";
 
 /** The most decoys a single prompt may carry. */
 export const MAX_DECOYS = 6;
@@ -51,8 +52,6 @@ export function promptsFromArray(prompts: Prompt[]): PromptRepository {
   return new PromptRepository(prompts);
 }
 
-const fold = (text: string): string => text.trim().toLowerCase();
-
 /** Throws naming the file and prompt id when a prompt's aliases or decoys are unusable. */
 function checkPrompt(file: string, prompt: LoadedPrompt): void {
   const aliases = prompt.aliases;
@@ -70,12 +69,12 @@ function checkPrompt(file: string, prompt: LoadedPrompt): void {
   if (emptyDecoy) {
     throw new Error(`[Pack] ${file}: prompt "${prompt.id}" has an empty decoy`);
   }
-  const near = fold(prompt.truth);
-  if (decoys.some((decoy) => fold(decoy) === near)) {
+  const normalizedDecoys = decoys.map(normalizeAnswer);
+  if (normalizedDecoys.includes(normalizeAnswer(prompt.truth))) {
     throw new Error(`[Pack] ${file}: prompt "${prompt.id}" has a decoy equal to the truth`);
   }
-  const foldedAliases = new Set(aliases.map(fold));
-  if (decoys.some((decoy) => foldedAliases.has(fold(decoy)))) {
+  const normalizedAliases = new Set(aliases.map(normalizeAnswer));
+  if (normalizedDecoys.some((decoy) => normalizedAliases.has(decoy))) {
     throw new Error(`[Pack] ${file}: prompt "${prompt.id}" has a decoy equal to an alias`);
   }
 }

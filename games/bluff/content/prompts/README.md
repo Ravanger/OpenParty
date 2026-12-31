@@ -23,7 +23,7 @@ One `.jsonc` file per pack, loaded in name order. Each pack is shaped:
 - Prompt id format: lowercase kebab-case.
 - Comments are allowed (JSONC) and ignored.
 - `aliases` and `decoys` must be non-empty strings once trimmed; a prompt may carry at most 6 decoys.
-- A decoy must not equal the truth or any alias (compared case-insensitively after trimming) — the truth is already what every player knows.
+- The loader rejects a decoy that matches the truth or any alias after `normalizeAnswer`. For example, `10` and `ten` count as the same answer.
 - `question` is at most 200 characters; `truth` is at most 80 characters.
 - `source` is required on shipped prompts and must name where the fact came from (a book, a museum page, a standard).
 - The truth must not be contained in its own question (checked after `normalizeAnswer`).
